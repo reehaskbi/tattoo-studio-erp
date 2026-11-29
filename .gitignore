@@ -1,0 +1,6 @@
+# Private / local files — keep out of the public repository
+*.pdf
+.claude/
+node_modules/
+*.tsbak
+*.xlsx
