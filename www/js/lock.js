@@ -3,6 +3,7 @@
 import { state, saveSetting } from './store.js';
 import { db, STORES } from './db.js';
 import { $, $$, confirmDialog } from './ui.js';
+import { logoMark } from './icons.js';
 
 let locked = false;
 let hiddenAt = null;
@@ -42,7 +43,7 @@ export function lockNow() {
     el.className = 'lock';
     el.innerHTML = `
       <div class="lock-box">
-        <img src="icons/icon-192.png" alt="" width="64" height="64">
+        ${logoMark(64)}
         <h2>${state.settings.studioName}</h2>
         <p class="muted">Enter your PIN</p>
         <div class="pin-dots" aria-hidden="true"></div>
@@ -84,7 +85,7 @@ export function lockNow() {
     $('[data-forgot]', el).onclick = async () => {
       const ok = await confirmDialog('The PIN cannot be recovered. The only way in is to ERASE ALL DATA on this device and then restore your latest backup file. Erase everything now?', { okText: 'Erase all data' });
       if (!ok) return;
-      const sure = await confirmDialog('This permanently deletes every client, work, image, needle and colour on this device. Continue?', { okText: 'Yes, erase' });
+      const sure = await confirmDialog('This permanently deletes every client, work, image, artist and inventory item on this device. Continue?', { okText: 'Yes, erase' });
       if (!sure) return;
       for (const s of STORES) await db.clear(s);
       location.hash = '#/settings'; location.reload();

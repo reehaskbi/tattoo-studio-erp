@@ -1,24 +1,24 @@
-# Tattoo Studio ERP (Web app + PWA)
+# INKHOUSE: Tattoo Studio Management (Web app + PWA)
 
-Offline-first studio manager: Home (revenue chart + bookings calendar/list), Clients, Works, Accessories (needles, colours), Backup & Restore.
+One workspace for a single tattoo studio with several artists. It covers clients, appointments, tattoo projects, payments, artists, inventory and reports.
 All data is stored **on the device** (IndexedDB in the browser). Nothing is sent to a server.
 
-No build step and no dependencies. The app is plain HTML/CSS/JavaScript in `www/`.
+No build step and no dependencies. The app is plain HTML/CSS/JavaScript in `www/`. The only network requests are for Google Fonts (Inter and Fraunces), which are cached for offline use.
 
 ## Run locally
 
 ```
 node serve.js
 ```
-Open http://localhost:5173. Use the **Install app** button in the sidebar (or the browser's install icon) to install it as a PWA.
+Open http://localhost:5173. To explore, go to **Settings → Demo data → Load demo data**. Every sample record is tagged "Demo", and they can all be removed in one step.
 
 ## Live site
 
-**https://erp.mhaanvia.tech** — GitHub Pages, served from the `gh-pages` branch of
-[reehaskbi/tattoo-studio-erp](https://github.com/reehaskbi/tattoo-studio-erp) (public repo; it holds code only, never studio data).
+**https://erp.mhaanvia.tech** is served by GitHub Pages from the `gh-pages` branch of
+[reehaskbi/tattoo-studio-erp](https://github.com/reehaskbi/tattoo-studio-erp). The repo is public and holds code only, never studio data.
 DNS: a `CNAME` record `erp` → `reehaskbi.github.io` in Hostinger.
 
-To publish changes (run in this folder; bump `VERSION` in `www/sw.js` first so installed apps update):
+To publish changes, run these in this folder. Bump `VERSION` in `www/sw.js` first so installed apps update.
 
 ```
 git add -A
@@ -27,39 +27,78 @@ git push origin main
 git subtree split --prefix www -b gh-pages
 git push origin gh-pages
 ```
-If `git subtree split` complains the branch exists, delete it first with `git branch -D gh-pages`.
+If `git subtree split` complains that the branch exists, delete it first with `git branch -D gh-pages`.
 
-## Put it on phones (PWA)
+## Design
 
-A PWA must be served over **HTTPS**. Upload the contents of `www/` to any static host (Netlify, GitHub Pages, Firebase Hosting, Hostinger, etc.).
-Open the URL in Chrome on Android, then choose **Add to Home screen / Install app**. After the first load it works fully offline.
+- **Palette:** Graphite `#17191D`, Charcoal `#292C31`, Warm Copper `#B7795D`, Ivory `#E9E3DA`, Muted Sage `#899A87`. All colours are CSS variables in `www/css/styles.css`, with a `[data-theme="dark"]` override.
+- **Typography:** Inter for the interface, Fraunces for headings, and tabular numerals for money.
+- **Light and dark themes:** use the top-bar switch or Settings → Appearance. It follows the system setting by default.
+- **Layout:** the sidebar collapses to icons on desktop and becomes a drawer below 960px. Tables turn into stacked cards below 680px.
+- **Keyboard:** Ctrl/⌘ K opens global search. Dialogs trap focus and close with Esc. The chart can be inspected with the arrow keys.
 
-When you change app files, bump `VERSION` in `www/sw.js` so installed copies pick up the update.
+## Modules
 
-## Data, backup & restore
-
-- Data lives in the browser's storage for that device and site. Clearing the site's data or uninstalling deletes it, so **back up regularly**.
-- **Backup** (Backup tab) makes a `.tsbak` file with every client, work, tattoo image, needle, colour and setting. On Android it opens the share sheet (save to Drive, WhatsApp, etc.).
-- **Restore** checks the whole file first, then **replaces** all data on the device with the backup.
-- The Home screen shows a reminder when the last backup is more than 7 days old.
-
-Backup format: JSON Lines. Line 1 is a header (`app`, `format`, `createdAt`, `counts`) and each later line is `{"s": "<store>", "v": {record}}`.
+- **Home dashboard:**
+  - KPIs: revenue this month (compared with last month), upcoming bookings, pending deposits and active clients.
+  - Sales Revenue vs. Target chart with Yearly, Monthly, Weekly and Daily views. Collected and outstanding amounts are stacked, and the target is drawn as a line.
+  - Studio activity: today's appointments, consultations, payments collected, and artist availability and workload.
+  - Upcoming appointments, each with edit/reschedule, WhatsApp reminder and cancel.
+  - Booking calendar, in calendar and list views.
+- **Clients:**
+  - Overview: total, recently added, returning, and clients with a balance.
+  - Directory showing the latest 10 or all clients, with search, filters and sorting.
+  - Add/edit drawer that blocks duplicate mobile numbers and shows the existing client's name and location.
+  - **Client profile** with overview and notes, projects, appointments, payments, images and aftercare.
+- **Works (tattoo projects):**
+  - Overview: works done, ongoing, completed and recent.
+  - Table or gallery view, filtered by status, artist or category.
+  - Project form covering:
+    - client, category, project name, placement, size, artist and status;
+    - date, time and duration;
+    - tattoo image (drag and drop, crop, replace) plus reference/before/after photos;
+    - equipment from inventory with quantities, and colours;
+    - a payment ledger (deposit, part payment, final payment, refund, method, UPI reference) and a balance summary.
+- **Accessories (inventory):**
+  - Categories: Ink, Needles, Consumables, Equipment, Safety and Aftercare.
+  - Each item has quantity, unit price, supplier, purchase date and minimum stock. Needle names are built from gauge, count and configuration (e.g. 0803RL).
+  - Stock adjustment (purchase, remove, set count), purchase history, stock movements, low-stock alerts and inventory value.
+- **Artists:** profile, specialty, commission %, weekly capacity, schedule, workload, revenue this month, commission and completed projects.
+- **Reports:**
+  - Revenue by day, month or year; revenue and commission per artist; booking conversion; client retention.
+  - Sales by category, payments by method, inventory expenditure, most-used items and outstanding payments.
+  - Excel export with Works, Payments, Outstanding, Clients, Inventory, Stock movements and Artists sheets.
+- **Settings:** studio profile, administrator name, business rules (monthly target, daily rate, deposit %, default minimum stock), appearance, PIN lock, backup/restore and demo data.
 
 ## Behaviour notes
 
-- **Bookings** are Works. A work's start→end dates fill the calendar. Its *Booking Status* controls the colour: **Booked** / **Completed** = red, **Pending** = orange, and days with no work = green (Available).
-- **Half days:** each work has a *Day slot* (Full day / First half / Second half). A day whose halves differ is drawn as a split cell: top-left = first half, bottom-right = second half. Legend counts are in days, so half days show as .5.
-- **Quick Booking** (Home, or "Book this day" in the calendar) saves a work with just client, date, slot, estimated charge and advance. Category and tattoo details can be filled in later from Works → Edit. Category is only required once a work is **Completed**.
-- The calendar shows each booked day's rate (service charge ÷ total days). Free days (or free halves) use the **default daily rate** from Settings.
-- **Sales revenue** = service charge of non-pending works, by start date. **Sales target** comes from the monthly target in Settings: ×12 per year, ×12/52 per week, ÷ days per day. Tick **Cumulative (YTD)** for the running-total view.
-- **Total Works Done** counts works with status Completed. New works default to Completed for past/today dates and Booked for future dates.
-- **Needle stock** goes down by the quantities chosen on a work when it is **Completed**. Editing the quantities, changing the status away from Completed, or deleting the work puts the stock back. Home shows an alert when a needle is at or below the low-stock level (Settings).
-- A client who still has works cannot be deleted. Delete the works first.
-- Needle names are built as Gauge + Count + Configuration (e.g. 08 + 03 + RL = `0803RL`). Duplicates are blocked.
-- **Client history** (click a client's name): contact details, totals charged/paid/due, and every work with its receipt.
-- **Receipts** (Works list, client history, or Edit Work): numbered R-0001, R-0002… on first open. *Print / Save PDF* uses the browser's print dialog; *WhatsApp* opens a chat with the client and the receipt text (country code from Settings is added to 10-digit numbers).
-- **Reports**: pick a period to see sales by category, payments by mode, needles used, and balance due by client. *Export to Excel* creates an .xlsx with Works (for the period), Balance Due, Clients, Needles and Colours sheets.
-- **PIN lock** (Backup tab): 4–6 digit PIN, asked when the app opens and after it has been in the background for the chosen time. 5 wrong tries block entry for 30 seconds. The PIN is stored as a salted hash and is never included in backups. It keeps people out of the app but does **not** encrypt the data. A forgotten PIN can only be cleared by erasing the device's data and restoring a backup.
+- **One record per project:**
+  - An appointment *is* a Works record, so the client, schedule, equipment and payments stay connected and client details are never copied.
+  - Status flow: Consultation → Design Pending → Scheduled → In Progress → Completed, or Cancelled.
+- **Calendar colours:**
+  - Scheduled, In Progress and Completed are **red** (booked). Consultation and Design Pending are **orange** (pending). Free days are **green**. Cancelled bookings are hidden.
+  - Half-day slots appear as a diagonal split.
+  - Each day's rate is the project price divided by its days, and free halves use the default daily rate.
+- **Revenue:**
+  - Revenue counts the price of Scheduled, In Progress and Completed projects, by session date.
+  - Collected = payments minus refunds. Outstanding = price minus collected.
+- **Deposits:** a booking is flagged "deposit pending" while the amount paid is below the deposit % (Settings) of its price.
+- **Stock:**
+  - Equipment quantities are deducted, through a recorded "Used on project" stock movement, when a project is marked **Completed**.
+  - Changing the status back, editing quantities or deleting the project returns the stock.
+  - Low stock means quantity is at or below the item's minimum.
+- **Aftercare:** completing a project schedules two check-ins (day 3, and day 21). Due check-ins appear in notifications and on the client's Aftercare tab, with a WhatsApp shortcut.
+- **WhatsApp:** booking confirmations, reminders, receipts and aftercare messages open `wa.me` with the text ready. Nothing is sent automatically.
+- **Receipts:** numbered R-0001 and onwards. They list every payment, and Print / Save PDF uses the browser's print dialog. Receipts for demo records say they are not real transactions.
+- **PIN lock:** a 4–6 digit PIN, stored as a salted hash and never included in backups. It keeps people out of the app but does not encrypt the data.
+- **Upgrading from the first version:** needles and colours move into Inventory with the same ids. Old works become projects: Booked → Scheduled, Pending → Design Pending, and the paid amount becomes a payment entry. Old backup files still restore.
+
+## Data, backup & restore
+
+- Data lives in this browser's storage on this device. Clearing the site's data or uninstalling deletes it, so **back up regularly**.
+- **Backup** (Settings) makes a `.tsbak` file with every record, image and setting. On Android it opens the share sheet.
+- **Restore** checks the whole file first, then **replaces** all data on the device.
+- Format: JSON Lines. Line 1 is a header (`app`, `format`, `createdAt`, `counts`), and each later line is `{"s": "<store>", "v": {record}}`. Format 2 adds artists, inventory, stockTx and followups.
 
 ## Android app later
 
@@ -68,30 +107,35 @@ Backup format: JSON Lines. Line 1 is a header (`app`, `format`, `createdAt`, `co
 ```
 npm init -y
 npm i @capacitor/core @capacitor/cli @capacitor/android
-npx cap init "Tattoo Studio ERP" com.yourstudio.tattooerp --web-dir www
+npx cap init "INKHOUSE" com.yourstudio.inkhouse --web-dir www
 npx cap add android
 npx cap open android
 ```
-IndexedDB keeps working inside the Android WebView. For backups in the native app, replace the download/share code in `www/js/backup.js` with `@capacitor/filesystem` + `@capacitor/share`.
+For backups in the native app, replace the download/share code in `www/js/ui.js` (`downloadFile`) with `@capacitor/filesystem` + `@capacitor/share`.
 
 ## Project layout
 
 ```
 www/
   index.html, manifest.webmanifest, sw.js, icons/
-  css/styles.css
-  js/app.js        router, PWA install, service worker registration
-  js/db.js         IndexedDB wrapper
-  js/store.js      data model + in-memory cache
-  js/backup.js     backup / restore
-  js/booking.js    quick booking form
-  js/clientpicker.js client name auto-complete
-  js/lock.js       PIN lock screen
-  js/receipt.js    receipt print + WhatsApp
-  js/xlsx.js       Excel (.xlsx) writer
-  js/chart.js      bar + line chart (canvas)
-  js/cropper.js    image crop tool
-  js/pages/*.js    dashboard, clients, works, accessories, reports, settings
-serve.js           local static server
-tools/make-icons.js regenerates the PNG app icons
+  css/styles.css        design tokens (light/dark) and all components
+  js/app.js             shell: router, sidebar, top bar (search, notifications, theme), PWA install
+  js/db.js              IndexedDB wrapper (v2 stores)
+  js/store.js           data model: clients, works, artists, inventory, stock movements, follow-ups
+  js/ui.js              helpers: drawers/modals, pills, avatars, formatting, page header
+  js/icons.js           line icons and the INKHOUSE mark
+  js/booking.js         appointment drawer
+  js/clientform.js      add/edit client drawer
+  js/clientpicker.js    client auto-complete with inline "new client"
+  js/messages.js        WhatsApp confirmation and reminder texts
+  js/receipt.js         receipt print + WhatsApp
+  js/demo.js            demonstration data
+  js/backup.js, lock.js, chart.js, cropper.js, xlsx.js
+  js/pages/*.js         dashboard, clients, works, accessories, artists, reports, settings
+serve.js                local static server
+tools/make-icons.js     regenerates the PNG app icons
 ```
+
+## Not included (by design, for now)
+
+The reference brief suggests React, Supabase, cloud image storage and multi-user logins. This build keeps the original requirement that **data stays on the device**, so there are no server accounts. Artists are records with no logins of their own, and the administrator is protected by the PIN lock. Moving to a hosted backend would be a separate step.

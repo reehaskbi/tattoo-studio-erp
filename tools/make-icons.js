@@ -6,7 +6,8 @@ const zlib = require('zlib');
 const OUT = path.join(__dirname, '..', 'www', 'icons');
 fs.mkdirSync(OUT, { recursive: true });
 
-const BG = [18, 18, 24], RED = [200, 16, 46], WHITE = [255, 255, 255];
+// INKHOUSE palette: graphite background, copper ink drop, ivory needle line
+const BG = [23, 25, 29], COPPER = [183, 121, 93], IVORY = [233, 227, 218];
 
 function crcTable() { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; }
 const CRC = crcTable();
@@ -31,6 +32,15 @@ function sdSegment(x, y, ax, ay, bx, by, r) {
   const h = Math.max(0, Math.min(1, (pax * bax + pay * bay) / (bax * bax + bay * bay)));
   return Math.hypot(pax - bax * h, pay - bay * h) - r;
 }
+function sdTriangle(px, py, a, b, c) {
+  const e = [[b[0] - a[0], b[1] - a[1]], [c[0] - b[0], c[1] - b[1]], [a[0] - c[0], a[1] - c[1]]];
+  const v = [[px - a[0], py - a[1]], [px - b[0], py - b[1]], [px - c[0], py - c[1]]];
+  const q = e.map((ei, k) => { const h = Math.max(0, Math.min(1, (v[k][0] * ei[0] + v[k][1] * ei[1]) / (ei[0] * ei[0] + ei[1] * ei[1]))); return [v[k][0] - ei[0] * h, v[k][1] - ei[1] * h]; });
+  const sgn = Math.sign(e[0][0] * e[2][1] - e[0][1] * e[2][0]);
+  let d = Infinity, sv = Infinity;
+  q.forEach((qi, k) => { d = Math.min(d, qi[0] * qi[0] + qi[1] * qi[1]); sv = Math.min(sv, sgn * (v[k][0] * e[k][1] - v[k][1] * e[k][0])); });
+  return -Math.sqrt(d) * Math.sign(sv);
+}
 function sdRoundRect(x, y, r) { const qx = Math.abs(x - .5) - (.5 - r), qy = Math.abs(y - .5) - (.5 - r); return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r; }
 
 function render(size, maskable) {
@@ -44,12 +54,16 @@ function render(size, maskable) {
     let col = [0, 0, 0], a = 0;
     const blend = (c, k) => { col = col.map((v, n) => v * (1 - k) + c[n] * k); a = a + k * (1 - a); };
     blend(BG, maskable ? 1 : cov(sdRoundRect(X, Y, .22)));
-    blend(RED, cov(sdCircle(x, y, .5, .5, .34)));
-    // needle: diagonal bar + grip, and an ink drop
-    blend(WHITE, cov(sdSegment(x, y, .66, .30, .40, .62, .045)));
-    blend(WHITE, cov(sdSegment(x, y, .40, .62, .33, .71, .018)));
-    blend(WHITE, cov(Math.min(sdCircle(x, y, .32, .755, .035), sdSegment(x, y, .32, .70, .32, .755, .012))));
-    blend(RED, cov(sdSegment(x, y, .62, .35, .52, .475, .012)));
+    // ink drop outline = outer drop minus inner drop (both with tangent sides, so the outline stays smooth)
+    const drop = (r, apexY) => {
+      const cy = .585, k = r / (cy - apexY); // sine of the half-angle at the apex
+      const tx = r * Math.sqrt(1 - k * k), ty = cy - r * k;
+      return Math.min(sdCircle(x, y, .5, cy, r), sdTriangle(x, y, [.5, apexY], [.5 - tx, ty], [.5 + tx, ty]));
+    };
+    const t = .028, sinA = .2 / (.585 - .18);
+    blend(COPPER, cov(Math.max(drop(.2 + t, .18 - t / sinA), -drop(.2 - t, .18 + t / sinA))));
+    // needle line
+    blend(IVORY, cov(sdSegment(x, y, .5, .44, .5, .70, .026)));
     const o = (j * size + i) * 4;
     px[o] = Math.round(col[0]); px[o + 1] = Math.round(col[1]); px[o + 2] = Math.round(col[2]); px[o + 3] = Math.round(a * 255);
   }

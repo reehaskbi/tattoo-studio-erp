@@ -3,31 +3,76 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Tattoo Studio ERP</title>
-  <meta name="description" content="Clients, works, bookings and inventory for a tattoo studio — works offline, data stays on the device.">
-  <meta name="theme-color" content="#121218">
+  <title>INKHOUSE · Tattoo Studio Management</title>
+  <meta name="description" content="INKHOUSE: clients, appointments, tattoo projects, payments, artists and inventory for one tattoo studio. Works offline; data stays on the device.">
+  <meta name="theme-color" content="#17191D">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap">
+  <script>
+    (function () {
+      var t = localStorage.getItem('ih-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.dataset.theme = t;
+      if (localStorage.getItem('ih-side') === 'collapsed') document.documentElement.classList.add('pre-collapsed');
+    })();
+  </script>
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <aside class="sidebar">
-    <div class="brand"><img src="icons/icon-192.png" alt="" width="34" height="34"><span data-studio>Tattoo Studio</span></div>
-    <nav class="nav" aria-label="Main">
-      <a href="#/home" data-nav="home"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
-      <a href="#/clients" data-nav="clients"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.6 3.2-6 6.5-6s6 2.4 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.9-.3 5 1.7 5.5 4.8"/></svg><span>Clients</span></a>
-      <a href="#/works" data-nav="works"><svg viewBox="0 0 24 24"><path d="m14.5 4.5 5 5M4 20l2.5-.5L18 8l-2-2L4.5 17.5zM12 8l4 4"/></svg><span>Works</span></a>
-      <a href="#/accessories" data-nav="accessories"><svg viewBox="0 0 24 24"><path d="M4 7h16v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM8 7V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M4 12h16"/></svg><span>Accessories</span></a>
-      <a href="#/reports" data-nav="reports"><svg viewBox="0 0 24 24"><path d="M4 20V10m6 10V4m6 16v-7m4 7H3"/></svg><span>Reports</span></a>
-      <a href="#/settings" data-nav="settings"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg><span>Backup</span></a>
-    </nav>
-    <button id="installBtn" class="btn btn-primary install-btn" hidden>Install app</button>
-    <p class="side-foot">Data is stored on this device only.</p>
-  </aside>
-  <main id="view" class="view"><p class="muted">Loading…</p></main>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="Sidebar">
+      <a class="brand" href="#/home" aria-label="INKHOUSE home">
+        <span data-logo></span>
+        <span class="hide-collapsed"><span class="brand-name">INKHOUSE</span><span class="brand-sub">Studio management</span></span>
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a href="#/home" data-nav="home" data-ic="home"><span>Home</span></a>
+        <a href="#/clients" data-nav="clients" data-ic="users"><span>Clients</span><em class="count" data-count="clients" hidden></em></a>
+        <a href="#/works" data-nav="works" data-ic="brush"><span>Works</span><em class="count" data-count="works" hidden></em></a>
+        <a href="#/accessories" data-nav="accessories" data-ic="package"><span>Accessories</span><em class="count alert" data-count="low" hidden></em></a>
+      </nav>
+      <div class="nav-label">Studio</div>
+      <nav class="nav" aria-label="Studio">
+        <a href="#/artists" data-nav="artists" data-ic="pen"><span>Artists</span></a>
+        <a href="#/reports" data-nav="reports" data-ic="chart"><span>Reports</span></a>
+        <a href="#/settings" data-nav="settings" data-ic="settings"><span>Settings</span></a>
+      </nav>
+      <div class="side-spacer"></div>
+      <div class="side-card hide-collapsed" data-sidecard></div>
+      <button id="installBtn" class="btn btn-accent install-btn hide-collapsed" hidden>Install app</button>
+      <div class="side-foot">
+        <a class="profile" href="#/settings" title="Studio profile & settings" data-profile></a>
+        <button class="icon-btn collapse-btn" type="button" data-collapse aria-label="Collapse sidebar" title="Collapse sidebar"></button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" type="button" data-menu aria-label="Open menu" aria-controls="sidebar" aria-expanded="false"></button>
+        <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
+        <div class="top-actions">
+          <div class="gsearch" role="search">
+            <span data-ic-search></span>
+            <input id="gsearch" type="search" placeholder="Search clients, works, items…" autocomplete="off" aria-label="Global search" aria-controls="gsearch-dd" aria-expanded="false">
+            <span class="kbd" aria-hidden="true">Ctrl K</span>
+            <div class="dropdown" id="gsearch-dd" role="listbox" hidden></div>
+          </div>
+          <div class="notif-wrap">
+            <button class="icon-btn" type="button" id="notifBtn" aria-label="Notifications" aria-haspopup="true" aria-expanded="false"></button>
+            <div class="dropdown notif-dd" id="notifDd" hidden></div>
+          </div>
+          <button class="icon-btn" type="button" id="themeBtn" aria-label="Switch theme"></button>
+          <button class="btn btn-primary" type="button" id="apptBtn"><span data-ic-plus></span><span class="appt-label">Appointment</span></button>
+        </div>
+      </header>
+      <main id="view" class="view" tabindex="-1"><p class="muted">Loading…</p></main>
+    </div>
+  </div>
   <div id="toasts" class="toasts" aria-live="polite"></div>
   <script type="module" src="js/app.js"></script>
 </body>
