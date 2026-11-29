@@ -12,6 +12,23 @@ node serve.js
 ```
 Open http://localhost:5173. Use the **Install app** button in the sidebar (or the browser's install icon) to install it as a PWA.
 
+## Live site
+
+**https://erp.mhaanvia.tech** — GitHub Pages, served from the `gh-pages` branch of
+[reehaskbi/tattoo-studio-erp](https://github.com/reehaskbi/tattoo-studio-erp) (public repo; it holds code only, never studio data).
+DNS: a `CNAME` record `erp` → `reehaskbi.github.io` in Hostinger.
+
+To publish changes (run in this folder; bump `VERSION` in `www/sw.js` first so installed apps update):
+
+```
+git add -A
+git commit -m "Describe the change"
+git push origin main
+git subtree split --prefix www -b gh-pages
+git push origin gh-pages
+```
+If `git subtree split` complains the branch exists, delete it first with `git branch -D gh-pages`.
+
 ## Put it on phones (PWA)
 
 A PWA must be served over **HTTPS**. Upload the contents of `www/` to any static host (Netlify, GitHub Pages, Firebase Hosting, Hostinger, etc.).
