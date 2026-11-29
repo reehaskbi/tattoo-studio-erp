@@ -7,7 +7,7 @@ import { state, loadAll, saveSetting, DEVICE_ONLY_SETTINGS } from './store.js';
 import { downloadFile } from './ui.js';
 
 const APP_ID = 'tattoo-studio-erp';
-const FORMAT = 1;
+const FORMAT = 2; // 2 = INKHOUSE (artists, inventory, stock movements, follow-ups)
 
 export async function createBackup() {
   const counts = {};
@@ -25,7 +25,7 @@ export async function createBackup() {
   parts.push(JSON.stringify({ app: APP_ID, format: FORMAT, createdAt, counts }) + '\n', ...body);
   const blob = new Blob(parts, { type: 'application/x-ndjson' });
   const stamp = createdAt.slice(0, 16).replace(/[:T]/g, '-');
-  const name = `tattoo-studio-backup-${stamp}.tsbak`;
+  const name = `inkhouse-backup-${stamp}.tsbak`;
 
   if (!(await downloadFile(blob, name))) return null;
   await saveSetting('lastBackup', createdAt);
@@ -54,7 +54,7 @@ export async function inspectBackup(file) {
   for await (const line of readLines(file)) {
     const obj = JSON.parse(line);
     if (!header) {
-      if (obj.app !== APP_ID) throw new Error('This file is not a Tattoo Studio backup.');
+      if (obj.app !== APP_ID) throw new Error('This file is not an INKHOUSE backup.');
       if (obj.format > FORMAT) throw new Error('This backup was made by a newer version of the app.');
       header = obj; continue;
     }
