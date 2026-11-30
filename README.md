@@ -14,20 +14,20 @@ Open http://localhost:5173. To explore, go to **Settings → Demo data → Load 
 
 ## Live site
 
-**https://erp.mhaanvia.tech** is served by GitHub Pages from the `gh-pages` branch of
-[reehaskbi/tattoo-studio-erp](https://github.com/reehaskbi/tattoo-studio-erp). The repo is public and holds code only, never studio data.
-DNS: a `CNAME` record `erp` → `reehaskbi.github.io` in Hostinger.
+**https://erp.mhaanvia.tech** is served by **nginx on the Hostinger VPS** `srv2214622` (189.72.185.44), the same server as money.mhaanvia.tech.
+- DNS: an `A` record `erp` → `189.72.185.44` in Hostinger.
+- Files: `/var/www/inkhouse/releases/<time>`, with `/var/www/inkhouse/current` pointing at the live one (the 5 newest releases are kept).
+- nginx site: `/etc/nginx/sites-available/inkhouse` (source: `deploy/nginx-inkhouse.conf`; certbot added the HTTPS lines on the server).
+- HTTPS: a Let's Encrypt certificate from certbot that renews automatically.
 
-To publish changes, run these in this folder. Bump `VERSION` in `www/sw.js` first so installed apps update.
+To publish changes, bump `VERSION` in `www/sw.js` first so installed apps update, then run this in Git Bash in this folder (it uses your SSH key):
 
 ```
-git add -A
-git commit -m "Describe the change"
-git push origin main
-git subtree split --prefix www -b gh-pages
-git push origin gh-pages
+bash deploy/deploy.sh
 ```
-If `git subtree split` complains that the branch exists, delete it first with `git branch -D gh-pages`.
+To roll back, point `current` at an older release on the server: `ln -sfn /var/www/inkhouse/releases/<time> /var/www/inkhouse/current`.
+
+The code is also kept on GitHub at [reehaskbi/tattoo-studio-erp](https://github.com/reehaskbi/tattoo-studio-erp) (public, code only, never studio data). Commit and push `main` as usual. The old `gh-pages` branch is no longer what serves the site.
 
 ## Design
 
