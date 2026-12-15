@@ -69,7 +69,7 @@ function card(w) {
     <div class="wside">
       <div class="wamt"><b>${money(w.charge)}</b>${w.charge ? (bal ? `<span class="badge warn">Bal ${money(bal)}</span>` : '<span class="badge ok">Paid</span>') : ''}</div>
       <div class="wact">
-        <button type="button" class="btn btn-sm btn-wa" data-wa="${w.id}" title="${w.status === 'completed' ? 'WhatsApp invoice' : 'WhatsApp estimate'}">${icon('whatsapp', 15)}<span>${w.status === 'completed' ? 'Invoice' : 'Estimate'}</span></button>
+        <button type="button" class="btn btn-sm btn-wa" data-wa="${w.id}" title="Preview & send the ${w.status === 'completed' ? 'invoice' : 'estimate'} PDF">${icon('whatsapp', 15)}<span><span class="wide-only">Preview &amp; </span>Send PDF</span></button>
         <a class="icon-btn" href="#/works/edit/${w.id}" aria-label="Edit work" title="Edit">${icon('edit', 16)}</a>
         ${iconBtn('trash', 'Delete work', `data-del="${w.id}"`, 'danger')}
       </div>
@@ -233,7 +233,7 @@ export async function renderWorkForm(root, id) {
     $('[data-bal]', root).classList.toggle('due', bal > 0);
     const st = form.querySelector('[name=status]:checked')?.value;
     $('[data-actual]', root).classList.toggle('emph', st === 'completed');
-    $('[data-save-send]', root).innerHTML = st === 'completed' ? `${icon('receipt', 16)} Save & Generate Invoice` : `${icon('whatsapp', 16)} Save & Send Estimate`;
+    $('[data-save-send]', root).innerHTML = st === 'completed' ? `${icon('receipt', 16)} Save & Invoice PDF` : `${icon('whatsapp', 16)} Save & Estimate PDF`;
   };
   form.addEventListener('input', recalc);
   form.addEventListener('change', recalc);

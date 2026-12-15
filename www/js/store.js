@@ -6,7 +6,7 @@ import { db, uid } from './db.js';
 export const state = { clients: [], works: [], inventory: [], expenses: [], settings: {} };
 
 export const DEFAULT_SETTINGS = {
-  studioName: 'INKHOUSE',
+  studioName: 'VICEROY TATTOOS',
   ownerName: 'Studio Owner',
   currency: '₹',
   monthlyTarget: 150000,
@@ -18,6 +18,20 @@ export const DEFAULT_SETTINGS = {
   studioPhone: '',
   waCountryCode: '91',
   invoiceSeq: 0,
+  estimateSeq: 0,
+  // Studio profile (printed on estimate & invoice PDFs)
+  tagline: '',
+  addrStreet: '', addrCity: '', addrDistrict: '', addrState: '', addrPin: '',
+  instagram: '',
+  upiId: '',
+  paymentNote: '',
+  estimateValidDays: 7,
+  estimateTerms: 'This is an estimate, not a final bill. The final price may change if the design, size or placement changes.\nA booking advance confirms your slot and is adjusted in the final bill. It is non-refundable if the session is cancelled with less than 48 hours\' notice.\nClients must be 18 or older and carry a valid photo ID.',
+  estimateClosingTitle: 'We look forward to creating your piece.',
+  estimateClosingNote: 'Reply on WhatsApp to confirm your slot. Questions about the design are always welcome.',
+  invoiceClosingTitle: 'Thank you for trusting us with your skin.',
+  invoiceClosingNote: 'It was a pleasure to create this piece with you. Share your healed photos and tag {instagram}.',
+  aftercareText: 'Keep the wrap on for 2–3 hours, then wash gently with lukewarm water and fragrance-free soap. Pat dry with a clean paper towel.\nApply a thin layer of the recommended aftercare cream 2–3 times a day for 2 weeks.\nDo not scratch or peel. Avoid swimming, saunas, the sea and direct sunlight until fully healed.\nWear loose, clean clothing over the tattoo. Message the studio if you notice unusual redness, swelling or discharge.',
   lockMinutes: 5,
   lastBackup: null,
   pinHash: null,
@@ -51,6 +65,8 @@ export async function loadAll() {
     ['clients', 'works', 'inventory', 'expenses', 'settings'].map(s => db.getAll(s)));
   state.settings = { ...DEFAULT_SETTINGS };
   for (const s of settings) state.settings[s.key] = s.value;
+  // the earlier default name becomes the studio's real name
+  if (!state.settings.studioName || state.settings.studioName === 'INKHOUSE') await saveSetting('studioName', DEFAULT_SETTINGS.studioName);
   state.clients = clients.sort(byCreatedDesc);
   state.works = works.sort(byCreatedDesc);
   state.inventory = inventory.sort(byName);
@@ -203,6 +219,30 @@ export async function deleteWork(id) {
   await db.delete('images', id);
 }
 export const getImage = id => db.get('images', id).then(r => r ? r.data : null);
+
+/** Studio address as print lines; falls back to the single address box from earlier versions. */
+export function studioAddressLines() {
+  const s = state.settings;
+  const cityLine = [s.addrCity, s.addrDistrict].filter(Boolean).join(', ');
+  const stateLine = [s.addrState, s.addrPin].filter(Boolean).join(' – ');
+  const lines = [s.addrStreet, cityLine, stateLine].filter(Boolean);
+  return lines.length ? lines : String(s.studioAddress || '').split('\n').map(l => l.trim()).filter(Boolean);
+}
+
+/** Give an estimate its EST- number (once) and stamp the date it was issued. */
+export async function issueEstimate(work) {
+  let rec = getWork(work.id) || work;
+  if (rec.estimateNo) return rec;
+  const seq = (+state.settings.estimateSeq || 0) + 1;
+  await saveSetting('estimateSeq', seq);
+  rec = { ...rec, estimateNo: 'EST-' + String(seq).padStart(4, '0'), estimateDate: todayISO() };
+  if (rec.id) {
+    await db.put('works', rec);
+    const i = state.works.findIndex(x => x.id === rec.id);
+    if (i >= 0) state.works[i] = rec;
+  }
+  return rec;
+}
 
 /** Give a completed work its invoice number (once) and stamp when the invoice was generated. */
 export async function issueInvoice(work) {

@@ -5,10 +5,11 @@ import { icon, logoMark } from './icons.js';
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
-/** The studio's own logo (Settings → Studio profile) or the default INKHOUSE mark. */
-export const brandMark = (size = 32) => state.settings.logo
-  ? `<img class="brand-logo" src="${state.settings.logo}" width="${size}" height="${size}" alt="">`
-  : logoMark(size);
+/** Built-in VICEROY TATTOOS logo, used until another logo is uploaded in Studio Profile. */
+export const DEFAULT_LOGO = './img/logo.jpg';
+export const logoSrc = () => state.settings.logo || DEFAULT_LOGO;
+/** The studio logo (uploaded, or the default VICEROY mark). */
+export const brandMark = (size = 32) => `<img class="brand-logo" src="${logoSrc()}" width="${size}" height="${size}" alt="">`;
 
 export function esc(v) {
   return String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -201,7 +202,7 @@ export function delta(cur, prev, label = '') {
 
 /** Page header: serif title, subtitle and actions. Also sets the tab title. */
 export function pageHead(title, { sub = '', actions = '' } = {}) {
-  document.title = `${title} · ${state.settings.studioName || 'INKHOUSE'}`;
+  document.title = `${title} · ${state.settings.studioName || 'VICEROY TATTOOS'}`;
   return `<header class="page-head"><div><h1>${esc(title)}</h1>${sub ? `<p class="page-sub">${sub}</p>` : ''}</div>
     ${actions ? `<div class="actions">${actions}</div>` : ''}</header>`;
 }

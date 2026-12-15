@@ -1,10 +1,11 @@
-// One-click WhatsApp estimate (Estimate / Scheduled) and invoice (Completed).
-// Nothing is sent automatically: wa.me opens WhatsApp with the message ready to send.
+// Estimate & invoice PDFs: live preview, download, and sending to the client on WhatsApp.
+// On phones the PDF file goes into WhatsApp through the share sheet; on computers the PDF is
+// downloaded and WhatsApp (wa.me) opens with the message ready, so the file can be attached.
 import {
-  state, getClient, clientName, getItem, paidOf, balanceOf, workTitle, workEnd, workDays, fmtHours, fmtMins,
-  issueInvoice, normalizeMobile, todayISO,
+  state, getClient, clientName, paidOf, balanceOf, workTitle, workEnd, fmtHours,
+  issueInvoice, issueEstimate, normalizeMobile, addDaysISO, todayISO,
 } from './store.js';
-import { modal, esc, $, money, fmtDate, fmtTime, toast, brandMark } from './ui.js';
+import { modal, esc, $, money, fmtDate, fmtTime, toast } from './ui.js';
 import { icon } from './icons.js';
 
 export function waLink(mobile, text) {
@@ -13,126 +14,115 @@ export function waLink(mobile, text) {
   return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
 }
 
-const names = ids => (ids || []).map(id => getItem(id)?.name).filter(Boolean);
 const when = w => w.startDate
   ? `${fmtDate(w.startDate)}${workEnd(w) !== w.startDate ? ` – ${fmtDate(workEnd(w))}` : ''}${w.startTime ? ` at ${fmtTime(w.startTime)}` : ''}`
-  : 'To be confirmed';
+  : 'to be confirmed';
+const sign = () => { const s = state.settings; return `— ${s.studioName}${s.studioPhone ? `, ${s.studioPhone}` : ''}`; };
+const lines = a => a.filter((l, i, arr) => l !== '' || arr[i - 1] !== '').join('\n').trim();
 
-/** Open the right message for the work's status. */
-export const openWhatsApp = (work, opts) => work.status === 'completed' ? openInvoice(work, opts) : openEstimate(work, opts);
-
+/** Short, polite message that goes with the PDF. */
 export function estimateText(w) {
-  const s = state.settings, c = getClient(w.clientId), paid = paidOf(w);
-  return [
-    `*${s.studioName} — Tattoo Estimate*`,
-    '',
+  const s = state.settings, c = getClient(w.clientId), valid = +s.estimateValidDays || 7;
+  return lines([
     `Hi ${c?.nickName || c?.firstName || 'there'},`,
-    'Thank you for your enquiry. Here is your estimate:',
+    `Thank you for your enquiry. Your tattoo estimate${w.estimateNo ? ' ' + w.estimateNo : ''} from ${s.studioName} is attached as a PDF.`,
     '',
     `*Design:* ${workTitle(w)}${w.description ? ` — ${w.description}` : ''}`,
-    `*Estimated time:* ${fmtHours(w.estHours) || 'To be confirmed'}${workDays(w) > 1 ? ` over ${workDays(w)} days` : ''}`,
+    `*Estimated time:* ${fmtHours(w.estHours) || 'to be confirmed'}`,
     `*Estimated cost:* ${money(w.charge)}`,
     `*Appointment:* ${when(w)}`,
-    paid ? `*Advance received:* ${money(paid)} (${w.paymentMode})` : '',
+    paidOf(w) ? `*Advance received:* ${money(paidOf(w))}` : '',
     '',
-    w.status === 'scheduled' ? 'Your slot is booked. Please reply if you need to change it.' : 'Reply to confirm and we will book your slot.',
-    `— ${s.studioName}${s.studioPhone ? `, ${s.studioPhone}` : ''}`,
-  ].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
+    `This estimate is valid until ${fmtDate(addDaysISO(w.estimateDate || todayISO(), valid))}. ${w.status === 'scheduled' ? 'Your slot is booked; reply here if you need to change it.' : 'Reply here to confirm your slot.'}`,
+    sign(),
+  ]);
 }
 
 export function invoiceText(w) {
-  const s = state.settings, c = getClient(w.clientId), paid = paidOf(w), bal = balanceOf(w);
-  const nd = names(w.needles), cl = names(w.colours);
-  return [
-    `*${s.studioName} — Invoice ${w.invoiceNo}*`,
-    `Date: ${fmtDate(workEnd(w) || w.startDate || todayISO())}`,
-    '',
-    `Billed to: ${clientName(c)}`,
-    '',
-    `*Work:* ${workTitle(w)}${w.description ? ` — ${w.description}` : ''}`,
-    w.startDate ? `*Session:* ${when(w)}` : '',
-    w.actualMins ? `*Time taken:* ${fmtMins(w.actualMins)}` : '',
-    nd.length ? `*Needles:* ${nd.join(', ')}` : '',
-    cl.length ? `*Colours:* ${cl.join(', ')}` : '',
+  const s = state.settings, c = getClient(w.clientId), bal = balanceOf(w);
+  return lines([
+    `Hi ${c?.nickName || c?.firstName || 'there'},`,
+    `Thank you for getting inked with ${s.studioName}! Your invoice ${w.invoiceNo} is attached as a PDF.`,
     '',
     `*Total:* ${money(w.charge)}`,
-    `*Paid:* ${money(paid)} (${w.paymentMode})`,
-    `*Balance due:* ${money(bal)}`,
+    `*Paid:* ${money(paidOf(w))} (${w.paymentMode})`,
+    `*Balance due:* ${money(bal)}${bal ? '' : ' — paid in full'}`,
+    bal && s.upiId ? `You can pay the balance by UPI to *${s.upiId}*.` : '',
     '',
-    w.note ? `Aftercare: ${w.note}` : '',
-    `Thank you for getting inked with ${s.studioName}!`,
-  ].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
+    'Your aftercare guide is inside the PDF. Message us any time if you have questions while it heals.',
+    sign(),
+  ]);
 }
 
-const row = (k, v) => v ? `<div class="inv-row"><span>${k}</span><b>${v}</b></div>` : '';
+/** Open the right document for the work's status. */
+export const openWhatsApp = (work, opts) => openDocument(work, work.status === 'completed' ? 'invoice' : 'estimate', opts);
+export const openEstimate = (work, opts) => openDocument(work, 'estimate', opts);
+export const openInvoice = (work, opts) => openDocument(work, 'invoice', opts);
 
-export function openEstimate(w, { onDone } = {}) {
-  const c = getClient(w.clientId), s = state.settings;
-  const text = estimateText(w);
-  const m = modal({
-    title: 'Estimate',
-    subtitle: `Ready to send to ${esc(clientName(c))}`,
-    body: `<div class="doc">
-        <div class="doc-head"><div class="doc-id">${s.logo ? brandMark(48) : ''}<div><div class="doc-brand">${esc(s.studioName)}</div><div class="small muted">Tattoo estimate</div></div></div>
-          <span class="pill ${w.status === 'scheduled' ? 'st-sched' : 'st-est'}"><i></i>${w.status === 'scheduled' ? 'Scheduled' : 'Estimate'}</span></div>
-        ${row('Client', esc(clientName(c)))}
-        ${row('Design', esc(workTitle(w)) + (w.description ? `<span class="inv-sub">${esc(w.description)}</span>` : ''))}
-        ${row('Estimated time', esc(fmtHours(w.estHours) || 'To be confirmed'))}
-        ${row('Appointment', esc(when(w)))}
-        <div class="doc-total"><span>Estimated cost</span><b>${money(w.charge)}</b></div>
-        ${paidOf(w) ? row('Advance received', money(paidOf(w))) : ''}
-      </div>
-      <details class="msg-preview"><summary>Message text</summary><pre>${esc(text)}</pre></details>`,
-    footer: `<button class="btn" data-close>Close</button>
-      <a class="btn btn-wa" href="${esc(waLink(c?.mobile, text))}" target="_blank" rel="noopener" data-send>${icon('whatsapp', 17)} Send Estimate via WhatsApp</a>`,
-    onClose: onDone,
-  });
-  if (!c?.mobile) $('[data-send]', m.el).classList.add('disabled');
-  $('[data-send]', m.el).onclick = () => setTimeout(() => m.close(), 300);
+const isPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia('(pointer: coarse)').matches);
+
+function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 15000);
 }
 
-export async function openInvoice(work, { onDone } = {}) {
-  const w = await issueInvoice(work); // numbers the invoice; revenue is already in the payments ledger
-  const c = getClient(w.clientId), s = state.settings, bal = balanceOf(w);
-  const text = invoiceText(w);
-  const chips = (ids, colour) => names(ids).length ? (ids || []).map(id => getItem(id)).filter(Boolean).map(it =>
-    `<span class="mini-chip">${colour ? `<i style="background:${esc(it.hex || '#999')}"></i>` : ''}${esc(it.name)}</span>`).join('') : '';
+/**
+ * Live document preview. kind: 'estimate' | 'invoice'.
+ * opts.sample: preview only (Studio Profile check), nothing is numbered or saved.
+ */
+export async function openDocument(work, kind, { onDone, sample = false } = {}) {
+  const isInv = kind === 'invoice';
+  const c = getClient(work.clientId) || work._client;
   const m = modal({
-    title: 'Invoice',
-    subtitle: `${esc(w.invoiceNo)} · revenue synced to the dashboard`,
-    body: `<div class="doc invoice" data-invoice>
-        <div class="doc-head"><div class="doc-id">${s.logo ? brandMark(48) : ''}<div><div class="doc-brand">${esc(s.studioName)}</div>
-          <div class="small muted">${[s.studioAddress, s.studioPhone].filter(Boolean).map(esc).join(' · ') || 'Tattoo studio'}</div></div></div>
-          <div class="doc-no"><b>${esc(w.invoiceNo)}</b><span class="small muted">${fmtDate(workEnd(w) || todayISO())}</span></div></div>
-        <div class="doc-bill"><span class="small muted">Billed to</span><b>${esc(clientName(c))}</b>
-          <span class="small muted">${[c?.mobile, c?.location].filter(Boolean).map(esc).join(' · ')}</span></div>
-        <div class="doc-items">
-          <div class="inv-line"><div><b>${esc(workTitle(w))}</b>${w.description ? `<span class="inv-sub">${esc(w.description)}</span>` : ''}</div><b>${money(w.charge)}</b></div>
-        </div>
-        ${row('Session', w.startDate ? esc(when(w)) : '')}
-        ${row('Actual time taken', esc(fmtMins(w.actualMins)))}
-        ${names(w.needles).length ? `<div class="inv-row"><span>Needles used</span><div class="chip-line">${chips(w.needles)}</div></div>` : ''}
-        ${names(w.colours).length ? `<div class="inv-row"><span>Colours used</span><div class="chip-line">${chips(w.colours, true)}</div></div>` : ''}
-        <div class="doc-sum">
-          ${row('Total amount', money(w.charge))}
-          ${row('Paid amount', money(paidOf(w)))}
-          ${row('Payment mode', esc(w.paymentMode || '—'))}
-          <div class="doc-total ${bal ? 'due' : ''}"><span>Balance due</span><b>${money(bal)}</b></div>
-        </div>
-        ${w.note ? `<p class="doc-note"><b>Note:</b> ${esc(w.note)}</p>` : ''}
-        <p class="doc-foot">Thank you for getting inked with ${esc(s.studioName)}.</p>
-        ${w.demo ? '<p class="doc-foot">Demo record — not a real transaction.</p>' : ''}
-      </div>`,
-    footer: `<button class="btn" data-print>${icon('printer', 16)} Print</button>
-      <a class="btn btn-wa" href="${esc(waLink(c?.mobile, text))}" target="_blank" rel="noopener" data-send>${icon('whatsapp', 17)} Send Invoice on WhatsApp</a>`,
+    title: isInv ? 'Invoice PDF' : 'Estimate PDF',
+    subtitle: sample ? 'Sample with your studio branding — nothing is saved' : `For ${esc(clientName(c))}`,
+    wide: true,
+    body: `<div class="pdf-stage" data-stage><div class="pdf-wait"><span class="spinner"></span>Preparing A4 PDF…</div></div>
+      <details class="msg-preview" data-msg hidden><summary>Message sent with the PDF</summary><pre></pre></details>`,
+    footer: `<button class="btn" data-dl disabled>${icon('download', 16)} Download PDF</button>
+      <button class="btn btn-wa" data-send disabled>${icon('whatsapp', 17)} Send PDF on WhatsApp</button>`,
     onClose: onDone,
   });
-  toast(`Invoice ${w.invoiceNo} saved · revenue synced`);
-  if (!c?.mobile) $('[data-send]', m.el).classList.add('disabled');
-  $('[data-send]', m.el).onclick = () => setTimeout(() => m.close(), 300);
-  $('[data-print]', m.el).onclick = () => {
-    document.body.classList.add('print-invoice');
-    window.print();
-    setTimeout(() => document.body.classList.remove('print-invoice'), 500);
-  };
+  try {
+    let w = work;
+    if (!sample) w = isInv ? await issueInvoice(work) : await issueEstimate(work);
+    const { buildPdf } = await import('./docs.js');
+    const { pages, blob, name } = await buildPdf(w, kind);
+    if (!document.body.contains(m.el)) return;
+    const stage = $('[data-stage]', m.el);
+    stage.innerHTML = '';
+    pages.forEach(p => { p.className = 'pdf-page'; stage.appendChild(p); });
+    stage.insertAdjacentHTML('beforeend', `<div class="pdf-meta small muted">${esc(name)} · A4 · ${pages.length} page${pages.length > 1 ? 's' : ''} · ${(blob.size / 1024).toFixed(0)} KB</div>`);
+    const text = isInv ? invoiceText(w) : estimateText(w);
+    const msg = $('[data-msg]', m.el); msg.hidden = false; $('pre', msg).textContent = text;
+    if (isInv && !sample) toast(`Invoice ${w.invoiceNo} saved · revenue synced`);
+
+    const dl = $('[data-dl]', m.el), send = $('[data-send]', m.el);
+    dl.disabled = false;
+    dl.onclick = () => { saveBlob(blob, name); toast('PDF downloaded'); };
+    const mobile = c?.mobile;
+    send.disabled = sample || !normalizeMobile(mobile);
+    if (!normalizeMobile(mobile) && !sample) send.title = 'This client has no mobile number';
+    send.onclick = async () => {
+      const file = new File([blob], name, { type: 'application/pdf' });
+      if (isPhone() && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: name.replace('.pdf', ''), text });
+          return;
+        } catch (e) {
+          if (e.name === 'AbortError') return; // the user closed the share sheet
+        }
+      }
+      // Computers (or phones without file sharing): download, then open the chat with the message.
+      saveBlob(blob, name);
+      window.open(waLink(mobile, text), '_blank', 'noopener');
+      toast('PDF downloaded — attach it in the WhatsApp chat');
+    };
+  } catch (err) {
+    console.error(err);
+    const stage = $('[data-stage]', m.el);
+    if (stage) stage.innerHTML = `<p class="muted">Could not build the PDF: ${esc(err.message || String(err))}</p>`;
+  }
 }

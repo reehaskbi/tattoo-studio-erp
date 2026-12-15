@@ -3,17 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>INKHOUSE · Tattoo Studio</title>
-  <meta name="description" content="INKHOUSE: clients, estimates, bookings, WhatsApp invoices, needles, colours and expenses for a solo tattoo artist. Works offline; data stays on the device.">
+  <title>VICEROY TATTOOS</title>
+  <meta name="description" content="VICEROY TATTOOS: clients, estimates, bookings, WhatsApp invoices, needles, colours and expenses for a solo tattoo artist. Works offline; data stays on the device.">
   <meta name="theme-color" content="#FAF8F5">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preload" as="image" href="img/logo.jpg">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <script>
+    // Theme before first paint: 'light' (default), 'dark' or 'system'.
+    (function () {
+      var p = localStorage.getItem('ih-theme') || 'light';
+      var t = p === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : p;
+      document.documentElement.dataset.theme = t;
+      document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#120E0C' : '#FAF8F5';
+    })();
+  </script>
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -21,7 +31,7 @@
     <aside class="sidebar" aria-label="Sidebar">
       <a class="brand" href="#/home" aria-label="Home">
         <span data-logo></span>
-        <span><span class="brand-name" data-studio>INKHOUSE</span><span class="brand-sub">Tattoo studio</span></span>
+        <span><span class="brand-name" data-studio>VICEROY TATTOOS</span><span class="brand-sub">Tattoo studio</span></span>
       </a>
       <nav class="nav" aria-label="Main">
         <a href="#/home" data-nav="home" data-ic="home"><span>Home</span></a>
@@ -31,12 +41,13 @@
         <a href="#/expenses" data-nav="expenses" data-ic="bolt"><span>Expenses</span></a>
       </nav>
       <div class="side-spacer"></div>
+      <a class="side-settings side-studio" href="#/studio" data-nav="studio" data-ic="building"><span>Studio Profile</span></a>
       <a class="side-settings" href="#/settings" data-nav="settings" data-ic="settings"><span>Settings & backup</span></a>
     </aside>
 
     <div class="main">
       <header class="topbar">
-        <a class="top-brand" href="#/home" aria-label="Home"><span data-logo></span><span class="brand-name" data-studio>INKHOUSE</span></a>
+        <a class="top-brand" href="#/home" aria-label="Home"><span data-logo></span><span class="brand-name" data-studio>VICEROY TATTOOS</span></a>
         <div class="gsearch" role="search">
           <span data-ic-search></span>
           <input id="gsearch" type="search" placeholder="Search clients & works" autocomplete="off" aria-label="Search clients, works, needles and colours" aria-controls="gsearch-dd" aria-expanded="false">
@@ -45,11 +56,13 @@
         </div>
         <div class="top-actions">
           <span class="demo-flag" data-demo-flag hidden title="Sample records are loaded. Remove them in Settings.">Demo</span>
+          <button class="icon-btn" type="button" id="themeBtn" aria-label="Switch theme"></button>
           <div class="notif-wrap">
             <button class="icon-btn" type="button" id="notifBtn" aria-label="Notifications" aria-haspopup="true" aria-expanded="false"></button>
             <div class="dropdown notif-dd" id="notifDd" hidden></div>
           </div>
-          <a class="icon-btn top-settings" href="#/settings" data-ic="settings" aria-label="Settings and backup" title="Settings & backup"></a>
+          <a class="icon-btn top-settings" href="#/studio" data-nav="studio" data-ic="building" aria-label="Studio profile" title="Studio profile"></a>
+          <a class="icon-btn top-settings" href="#/settings" data-nav="settings" data-ic="settings" aria-label="Settings and backup" title="Settings & backup"></a>
         </div>
       </header>
       <main id="view" class="view" tabindex="-1"><p class="muted">Loading…</p></main>

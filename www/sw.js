@@ -1,13 +1,13 @@
 // Service worker: caches the app shell so it works fully offline.
 // Bump VERSION whenever app files change so devices pick up the update.
-const VERSION = 'v6';
+const VERSION = 'v9';
 const CACHE = `tattoo-erp-${VERSION}`;
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './css/styles.css',
   './js/app.js', './js/db.js', './js/store.js', './js/ui.js', './js/chart.js', './js/cropper.js', './js/backup.js',
-  './js/lock.js', './js/icons.js', './js/clientform.js', './js/whatsapp.js', './js/demo.js',
-  './js/pages/dashboard.js', './js/pages/clients.js', './js/pages/works.js', './js/pages/accessories.js', './js/pages/expenses.js', './js/pages/settings.js',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
+  './js/lock.js', './js/icons.js', './js/clientform.js', './js/whatsapp.js', './js/demo.js', './js/docs.js', './js/pdf.js',
+  './js/pages/dashboard.js', './js/pages/clients.js', './js/pages/works.js', './js/pages/accessories.js', './js/pages/expenses.js', './js/pages/settings.js', './js/pages/studio.js',
+  './img/logo.jpg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
 ];
 
 self.addEventListener('install', e => {

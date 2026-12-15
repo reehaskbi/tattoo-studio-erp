@@ -1,7 +1,7 @@
 import { state, saveSetting, hasDemo, removeDemo, loadAll } from '../store.js';
 import { esc, $, $$, toast, confirmDialog, alertDialog, fmtDate, modal, setFieldError, pageHead, brandMark } from '../ui.js';
 import { createBackup, inspectBackup, restoreBackup } from '../backup.js';
-import { installPrompt, promptInstall, refreshShell } from '../app.js';
+import { installPrompt, promptInstall, refreshShell, themePref, setTheme } from '../app.js';
 import { hasPin, setPin, removePin, checkPin } from '../lock.js';
 import { icon } from '../icons.js';
 
@@ -10,39 +10,23 @@ export async function renderSettings(root) {
   const section = new URLSearchParams(location.hash.split('?')[1] || '').get('s');
   const lb = s.lastBackup ? new Date(s.lastBackup) : null;
   root.innerHTML = `
-    ${pageHead('Settings', { sub: 'Studio profile, business rules, security and your data.' })}
+    ${pageHead('Settings', { sub: 'Business rules, appearance, security and your data.' })}
     <div class="settings-grid">
       <nav class="settings-nav" aria-label="Settings sections">
-        <a href="#st-studio" data-jump>${icon('home', 15)} Studio profile</a>
+        <a href="#/studio">${icon('building', 15)} Studio profile ${icon('right', 13)}</a>
         <a href="#st-rules" data-jump>${icon('sliders', 15)} Business rules</a>
+        <a href="#st-look" data-jump>${icon('sun', 15)} Appearance</a>
         <a href="#st-lock" data-jump>${icon('lock', 15)} App lock</a>
         <a href="#st-backup" data-jump>${icon('database', 15)} Backup & restore</a>
         <a href="#st-data" data-jump>${icon('sparkles', 15)} Demo data</a>
       </nav>
       <div class="stack">
         <form class="stack" novalidate data-settings>
-          <section class="card settings-section" id="st-studio"><div class="card-head"><div><h2>Studio profile</h2><div class="sub">Shown in the app, on estimates and on invoices.</div></div></div>
-            <div class="form">
-              <div class="field"><span class="lbl">Studio logo</span>
-                <div class="logo-pick">
-                  <div class="logo-prev" data-logo-prev>${brandMark(72)}</div>
-                  <div class="logo-acts">
-                    <div class="form-actions left">
-                      <label class="btn btn-sm">${icon('upload', 15)} ${s.logo ? 'Change logo' : 'Upload logo'}<input type="file" accept="image/png,image/jpeg" hidden data-logo-file></label>
-                      <button type="button" class="btn btn-sm btn-danger-ghost" data-logo-rm ${s.logo ? '' : 'disabled title="No logo uploaded yet"'}>${icon('trash', 15)} Remove logo</button>
-                    </div>
-                    <span class="hint-text">PNG or JPEG. A square image works best; PNG keeps a transparent background. Shown in the app, on estimates, invoices and the lock screen.</span>
-                  </div>
-                </div>
-              </div>
-              <div class="grid-2">
-                <div class="field"><label for="s-name">Studio name</label><input id="s-name" name="studioName" value="${esc(s.studioName)}"></div>
-                <div class="field"><label for="s-owner">Your name</label><input id="s-owner" name="ownerName" value="${esc(s.ownerName)}"></div>
-                <div class="field"><label for="s-phone">Studio phone</label><input id="s-phone" name="studioPhone" type="tel" value="${esc(s.studioPhone)}"></div>
-                <div class="field"><label for="s-cc">WhatsApp country code</label><input id="s-cc" name="waCountryCode" inputmode="numeric" value="${esc(s.waCountryCode)}" maxlength="4"></div>
-              </div>
-              <div class="field"><label for="s-addr">Studio address (printed on invoices)</label><textarea id="s-addr" name="studioAddress" rows="2">${esc(s.studioAddress)}</textarea></div>
-            </div></section>
+          <a class="card studio-link" href="#/studio">
+            <span class="studio-link-logo">${brandMark(48)}</span>
+            <span class="studio-link-text"><b>${esc(s.studioName)}</b><span class="small muted">Studio profile · logo, address, contact, UPI and the text printed on estimate &amp; invoice PDFs</span></span>
+            ${icon('right', 18)}
+          </a>
           <section class="card settings-section" id="st-rules"><div class="card-head"><div><h2>Business rules</h2><div class="sub">Targets, rates and thresholds used across the dashboard.</div></div></div>
             <div class="form"><div class="grid-2">
               <div class="field"><label for="s-target">Monthly sales target (${esc(s.currency)})</label><input id="s-target" name="monthlyTarget" type="number" min="0" value="${esc(s.monthlyTarget)}"><span class="hint-text">Target line on the revenue chart.</span></div>
@@ -55,6 +39,10 @@ export async function renderSettings(root) {
           <div class="form-actions"><button class="btn btn-primary" type="submit">Save settings</button></div>
         </form>
 
+
+        <section class="card settings-section" id="st-look"><div class="card-head"><div><h2>Appearance</h2><div class="sub">Saved on this device.</div></div></div>
+          <div class="theme-pick" role="radiogroup" aria-label="Theme">${[['light', 'Studio Light', 'Warm stone, charcoal & bronze'], ['dark', 'Ember Dark', 'Warm black, ember orange'], ['system', 'Match device', 'Follows the phone or PC setting']].map(([k, l, d]) =>
+            `<label class="theme-opt t-${k}"><input type="radio" name="theme" value="${k}" ${themePref() === k ? 'checked' : ''}><span><i class="theme-sw"></i><b>${l}</b><small>${d}</small></span></label>`).join('')}</div></section>
 
         <section class="card settings-section" id="st-lock"><div class="card-head"><div><h2>App lock (PIN)</h2><div class="sub">Keeps people out of the app on a shared device. It does not encrypt the data.</div></div>
           <span class="pill ${hasPin() ? 'ok' : 'neutral'}">${hasPin() ? 'On' : 'Off'}</span></div>
@@ -77,7 +65,7 @@ export async function renderSettings(root) {
           </div>
           <div id="storageInfo" class="small muted" style="margin-top:10px"></div></section>
 
-        <section class="card settings-section" id="st-data"><div class="card-head"><div><h2>Demonstration data</h2><div class="sub">Explore INKHOUSE with realistic sample records.</div></div>
+        <section class="card settings-section" id="st-data"><div class="card-head"><div><h2>Demonstration data</h2><div class="sub">Explore the app with realistic sample records.</div></div>
           ${hasDemo() ? '<span class="pill" style="background:var(--info-soft);color:var(--info)">Loaded</span>' : ''}</div>
           <p>Sample clients, works, needles, colours and expenses. Every sample record is tagged <span class="tag-demo" style="margin:0">Demo</span>, and invoices say they are not real transactions. Your own records are never touched.</p>
           <div class="form-actions left">
@@ -85,7 +73,7 @@ export async function renderSettings(root) {
           </div></section>
 
         <section class="card" id="installCard" ${installPrompt() ? '' : 'hidden'}><div class="card-head"><h2>Install app</h2></div>
-          <p>Install INKHOUSE on this device so it opens like a normal app and works offline.</p>
+          <p>Install ${esc(s.studioName)} on this device so it opens like a normal app and works offline.</p>
           <button class="btn btn-primary" data-install>Install</button></section>
       </div>
     </div>`;
@@ -99,12 +87,7 @@ export async function renderSettings(root) {
     const wd = +f.workdayHours.value;
     if (!(wd >= 1 && wd <= 24)) return setFieldError(e.target, 'workdayHours', 'Enter 1 to 24 hours.');
     setFieldError(e.target, 'workdayHours', '');
-    await saveSetting('studioName', f.studioName.value.trim() || 'INKHOUSE');
-    await saveSetting('ownerName', f.ownerName.value.trim() || 'Studio Owner');
-    await saveSetting('studioPhone', f.studioPhone.value.trim());
-    await saveSetting('studioAddress', f.studioAddress.value.trim());
     await saveSetting('currency', f.currency.value.trim());
-    await saveSetting('waCountryCode', f.waCountryCode.value.replace(/\D/g, ''));
     await saveSetting('monthlyTarget', Math.max(0, +f.monthlyTarget.value || 0));
     await saveSetting('dailyRate', Math.max(0, +f.dailyRate.value || 0));
     await saveSetting('workdayHours', wd);
@@ -115,21 +98,7 @@ export async function renderSettings(root) {
   };
 
 
-  $('[data-logo-file]', root).onchange = async e => {
-    const file = e.target.files[0]; e.target.value = '';
-    if (!file) return;
-    if (!['image/png', 'image/jpeg'].includes(file.type)) return alertDialog('Unsupported file', 'Choose a PNG or JPEG image.');
-    if (file.size > 10 * 1048576) return alertDialog('File too large', 'Choose an image under 10 MB.');
-    try {
-      await saveSetting('logo', await logoDataURL(file));
-      toast('Logo saved'); refreshShell(); renderSettings(root);
-    } catch { alertDialog('Could not read the image', 'Try another PNG or JPEG file.'); }
-  };
-  $('[data-logo-rm]', root).onclick = async () => {
-    if (!s.logo) return;
-    if (!(await confirmDialog('Remove the studio logo? The default INKHOUSE mark will be shown instead. You can upload a logo again at any time.', { okText: 'Remove logo', title: 'Remove logo' }))) return;
-    await saveSetting('logo', null); toast('Logo removed'); refreshShell(); renderSettings(root);
-  };
+  $$('input[name=theme]', root).forEach(r => r.onchange = () => setTheme(r.value));
 
   $('[data-lockmin]', root).onchange = async e => { await saveSetting('lockMinutes', +e.target.value); toast('Saved'); renderSettings(root); };
   $('[data-setpin]', root).onclick = () => pinDialog(() => renderSettings(root));
@@ -190,27 +159,6 @@ export async function renderSettings(root) {
     const el = $('#storageInfo', root);
     if (el) el.textContent = `Storage used: ${(est.usage / 1048576).toFixed(1)} MB · Protected from automatic clean-up: ${persisted ? 'yes' : 'no'}`;
   }
-}
-
-/** Scale the logo down to at most 512px. PNG stays PNG (transparency kept); JPEG stays JPEG. */
-function logoDataURL(file) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file), img = new Image();
-    img.onload = () => {
-      const k = Math.min(1, 512 / Math.max(img.naturalWidth, img.naturalHeight));
-      const c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
-      const ctx = c.getContext('2d');
-      const png = file.type === 'image/png';
-      if (!png) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url);
-      resolve(png ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.9));
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
-    img.src = url;
-  });
 }
 
 /** Set / change / remove the PIN. Changing or removing needs the current PIN. */

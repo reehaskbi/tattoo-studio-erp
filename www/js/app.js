@@ -9,6 +9,7 @@ import { renderWorks, renderWorkForm } from './pages/works.js';
 import { renderAccessories } from './pages/accessories.js';
 import { renderExpenses } from './pages/expenses.js';
 import { renderSettings } from './pages/settings.js';
+import { renderStudio } from './pages/studio.js';
 import { lockNow, initAutoLock } from './lock.js';
 
 const routes = [
@@ -22,10 +23,28 @@ const routes = [
   [/^#\/accessories$/, r => renderAccessories(r)],
   [/^#\/expenses$/, r => renderExpenses(r)],
   [/^#\/settings$/, r => renderSettings(r)],
+  [/^#\/studio$/, r => renderStudio(r)],
   [/^#\/home$/, r => renderDashboard(r)],
 ];
 
 export const refresh = () => route(true);
+
+// ---------------- Theme ----------------
+export const themePref = () => localStorage.getItem('ih-theme') || 'light';
+export function setTheme(pref) {
+  localStorage.setItem('ih-theme', pref);
+  applyTheme();
+}
+function applyTheme() {
+  const p = themePref();
+  const t = p === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : p;
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#120E0C' : '#FAF8F5';
+  const b = $('#themeBtn');
+  if (b) { b.innerHTML = icon(t === 'dark' ? 'sun' : 'moon'); b.setAttribute('aria-label', t === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'); b.title = b.getAttribute('aria-label'); }
+  if (document.body.dataset.page) refresh(); // re-render so the chart picks up the new colours
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (themePref() === 'system') applyTheme(); });
 
 function route(keepScroll = false) {
   const hash = location.hash || '#/home';
@@ -82,6 +101,8 @@ function closeMenus(except) {
 function wireShell() {
   $$('[data-ic]').forEach(a => a.insertAdjacentHTML('afterbegin', icon(a.dataset.ic, 20)));
   $('[data-ic-search]').outerHTML = icon('search', 17);
+  applyTheme();
+  $('#themeBtn').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   $('#notifBtn').onclick = e => {
     e.stopPropagation();
     const dd = $('#notifDd');
