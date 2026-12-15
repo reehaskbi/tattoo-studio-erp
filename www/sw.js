@@ -1,6 +1,6 @@
 // Service worker: caches the app shell so it works fully offline.
 // Bump VERSION whenever app files change so devices pick up the update.
-const VERSION = 'v10';
+const VERSION = 'v11';
 const CACHE = `tattoo-erp-${VERSION}`;
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './css/styles.css',

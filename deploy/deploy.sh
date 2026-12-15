@@ -15,5 +15,5 @@ tar -C www -cf - . | ssh -o BatchMode=yes "$HOST" "set -e
   mkdir -p $APP/releases/$TS
   tar -x -C $APP/releases/$TS
   ln -sfn $APP/releases/$TS $APP/current
-  cd $APP/releases && ls -1t | tail -n +6 | xargs -r rm -rf --"
+  cd $APP/releases && ls -1 | sort -r | tail -n +6 | xargs -r rm -rf --"
 echo "Live: https://erp.mhaanvia.tech (release $TS)"

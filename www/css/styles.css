@@ -929,3 +929,24 @@ body.is-locked .shell, body.is-locked .bottom-nav { visibility: hidden; }
   .wamt { flex-wrap: nowrap; }
   .wamt .muted { display: none; }
 }
+
+/* ---------- Brand lockup: logo as tall as the name + tagline block ---------- */
+.lockup { display: flex; align-items: stretch; gap: 12px; min-width: 0; }
+.lockup-text { display: flex; flex-direction: column; justify-content: center; min-width: 0; text-box: trim-both cap alphabetic; }
+.lockup .brand-name { line-height: 1.1; }
+.lockup .brand-sub { display: block; font-size: 12px; line-height: 1.25; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lockup-logo { flex: none; display: block; align-self: stretch; aspect-ratio: 1 / 1; height: auto; min-height: 32px; max-height: 56px; }
+.lockup-logo .brand-logo { width: 100%; height: 100%; max-height: 56px; object-fit: contain; }
+.sidebar .brand.lockup { align-items: stretch; }
+.sidebar .brand.lockup > .lockup-text { display: flex; }
+.top-brand.lockup .brand-name { font-size: 17px; }
+.top-brand.lockup .brand-sub { font-size: 11px; margin-top: 2px; }
+.lockup-logo { position: relative; }
+.lockup-logo .brand-logo { position: absolute; inset: 0; }
+.lockup-text { text-box: normal; }
+.lockup .brand-name { text-box: trim-start cap alphabetic; }
+.lockup .brand-sub { text-box: trim-end cap alphabetic; margin-top: 5px; }
+.top-brand.lockup .brand-sub { margin-top: 4px; }
+.sidebar .brand.lockup .brand-name { display: block; -webkit-line-clamp: unset; line-clamp: 2; overflow: hidden; }
+.top-brand.lockup .brand-name { white-space: normal; overflow-wrap: anywhere; line-clamp: 2; overflow: hidden; }
+@media (min-width: 900px) { .top-brand.lockup { display: none; } }

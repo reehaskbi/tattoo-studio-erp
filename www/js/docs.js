@@ -77,29 +77,49 @@ class Sheet {
 
 // ---------------- shared blocks ----------------
 async function masthead(sh, d) {
-  let ctx = sh.ctx, s = state.settings, y0 = M + 4, LOGO = 62;
-  // logo or monogram emblem
+  let ctx = sh.ctx, s = state.settings, y0 = M + 4;
+  // Lockup: the logo is exactly as tall as the name + tagline block, from the
+  // cap height of the first name line down to the baseline of the last tagline line.
+  const NAME = { size: 28, weight: 600, family: SERIF }, TAG = { size: 10.5, style: 'italic' };
+  const tagline = (s.tagline || '').trim() || 'Tattoo studio';
+  // keep the name on one line where possible: step from 28pt down to 22pt before wrapping
+  const tx0 = M + 54 + 14, room = W - M - 190 - tx0;
+  for (; NAME.size > 22; NAME.size -= 1) { font(ctx, NAME.size, NAME.weight, NAME.family); if (ctx.measureText(s.studioName).width <= room) break; }
+  font(ctx, NAME.size, NAME.weight, NAME.family);
+  const cap = ctx.measureText('H').actualBoundingBoxAscent || NAME.size * 0.7, lead = NAME.size * 1.1;
+  const block = logo => {
+    const tx = M + logo + 14, maxW = W - M - 190 - tx;
+    const name = wrap(ctx, s.studioName, maxW, NAME), tag = wrap(ctx, tagline, maxW, TAG);
+    const h = cap + (name.length - 1) * lead + 7 + tag.length * 14;   // cap top → last tagline baseline
+    return { tx, maxW, name, tag, h };
+  };
+  let LOGO = 56, b = block(LOGO);
+  LOGO = Math.min(84, Math.max(36, b.h)); b = block(LOGO);
+  if (b.h !== LOGO) { LOGO = Math.min(84, Math.max(36, b.h)); b = block(LOGO); }
+  const top = y0 + Math.max(0, (LOGO - b.h) / 2);            // centre a short block against the minimum-size logo
+
   const img = await loadImage(logoSrc());
   if (img) {
     const k = Math.min(LOGO / img.naturalWidth, LOGO / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
-    ctx.save(); rrect(ctx, M, y0, LOGO, LOGO, 10); ctx.clip();
+    ctx.save(); rrect(ctx, M, y0, LOGO, LOGO, LOGO * 0.16); ctx.clip();
     ctx.drawImage(img, M + (LOGO - w) / 2, y0 + (LOGO - h) / 2, w, h); ctx.restore();
   } else {
     const cx = M + LOGO / 2, cy = y0 + LOGO / 2;
     ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(cx, cy, LOGO / 2, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = C.bronze; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.arc(cx, cy, LOGO / 2 - 4, 0, Math.PI * 2); ctx.stroke();
-    txt(ctx, initialsOf(s.studioName), cx, cy + 8, { size: 22, weight: 600, family: SERIF, color: '#F3E3D6', align: 'center' });
+    txt(ctx, initialsOf(s.studioName), cx, cy + LOGO * 0.13, { size: LOGO * 0.36, weight: 600, family: SERIF, color: '#F3E3D6', align: 'center' });
   }
-  // studio identity
-  const tx = M + LOGO + 16, maxW = W - M - 200 - tx;
-  let y = y0 + 17;
-  for (const l of wrap(ctx, s.studioName, maxW, { size: 19, weight: 600, family: SERIF })) { txt(ctx, l, tx, y, { size: 19, weight: 600, family: SERIF }); y += 21; }
-  if (s.tagline) for (const l of wrap(ctx, s.tagline, maxW, { size: 8.3, style: 'italic' })) { txt(ctx, l, tx, y - 4, { size: 8.3, style: 'italic', color: C.bronze }); y += 11; }
-  y += 3;
+  const { tx, maxW } = b;
+  let y = top + cap;
+  b.name.forEach((l, i) => { txt(ctx, l, tx, y, NAME); if (i < b.name.length - 1) y += lead; });
+  y += 7;
+  for (const l of b.tag) { y += 14; txt(ctx, l, tx, y, { ...TAG, color: C.bronze }); }
+  // address and contact sit under the lockup, aligned with the text
+  y = Math.max(y, y0 + LOGO) + 14;
   for (const l of studioAddressLines()) for (const p of wrap(ctx, l, maxW, { size: 8 })) { txt(ctx, p, tx, y, { size: 8, color: C.ink2 }); y += 10.5; }
   const contact = [s.studioPhone ? `Tel / WhatsApp ${s.studioPhone}` : '', s.instagram ? `@${s.instagram.replace(/^@/, '')}` : ''].filter(Boolean).join('   ·   ');
   if (contact) { txt(ctx, contact, tx, y, { size: 8, weight: 500, color: C.ink2 }); y += 10.5; }
-  const leftBottom = Math.max(y, y0 + LOGO);
+  const leftBottom = Math.max(y - 6, y0 + LOGO);
 
   // document badge and meta
   const R = W - M;

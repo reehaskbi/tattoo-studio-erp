@@ -73,6 +73,7 @@ function route(keepScroll = false) {
 export function refreshShell() {
   const s = state.settings;
   $$('[data-studio]').forEach(el => { el.textContent = s.studioName; });
+  $$('.lockup .brand-sub').forEach(el => { el.textContent = (s.tagline || '').trim() || 'Tattoo studio'; });
   $$('[data-logo]').forEach(el => { el.innerHTML = brandMark(32); });
   const low = lowNeedles().length + lowColours().length;
   $$('[data-count="low"]').forEach(el => { el.textContent = low; el.hidden = !low; });
