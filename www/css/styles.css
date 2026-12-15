@@ -91,6 +91,7 @@ img { max-width: 100%; display: block; }
 .bottom-nav .count { position: absolute; top: 6px; left: calc(50% + 6px); }
 .count { font-style: normal; font-size: 10px; font-weight: 700; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 99px; display: inline-grid; place-items: center; background: var(--soft); color: var(--ink-2); }
 .count.alert { background: var(--red); color: #fff; }
+.count[hidden], [hidden] { display: none !important; }
 
 @media (min-width: 900px) {
   .shell { display: grid; grid-template-columns: 232px 1fr; }
