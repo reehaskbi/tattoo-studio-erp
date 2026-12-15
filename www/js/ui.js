@@ -1,5 +1,5 @@
 // UI helpers: escaping, formatting, toasts, modals/drawers, page headers.
-import { state } from './store.js';
+import { state, addMasterValue } from './store.js';
 import { icon, logoMark } from './icons.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
@@ -212,6 +212,45 @@ export const iconBtn = (name, label, attrs = '', cls = '') =>
   `<button type="button" class="icon-btn ${cls}" aria-label="${esc(label)}" title="${esc(label)}" ${attrs}>${icon(name, 16)}</button>`;
 export const iconLink = (name, label, href, cls = '') =>
   `<a class="icon-btn ${cls}" href="${href}" aria-label="${esc(label)}" title="${esc(label)}">${icon(name, 16)}</a>`;
+
+/** <option>s for a category dropdown, ending with "+ Add custom category…". */
+export const categoryOptions = (list, value, placeholder = '') =>
+  (placeholder ? `<option value="">${esc(placeholder)}</option>` : '')
+  + list.map(c => `<option ${c === value ? 'selected' : ''}>${esc(c)}</option>`).join('')
+  + '<option value="__new">+ Add custom category…</option>';
+
+/**
+ * Make the "+ Add custom category…" option ask for a name, save it permanently to the
+ * master list (Settings → Custom masters) and select it.
+ */
+export function wireCustomCategory(select, masterKey, noun = 'category', onAdded) {
+  let last = select.value === '__new' ? '' : select.value;
+  select.addEventListener('change', async () => {
+    if (select.value !== '__new') { last = select.value; return; }
+    const m = modal({
+      title: `Add ${noun}`,
+      subtitle: 'Saved permanently. Manage the list in Settings → Custom masters.',
+      body: `<form class="form" data-f novalidate><div class="field"><label for="cc-name">Name</label><input id="cc-name" name="name" autocomplete="off" maxlength="40" placeholder="${noun.includes('expense') ? 'e.g. Waste Management' : 'e.g. Dotwork Tattoo'}"></div></form>`,
+      footer: `<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-ok>${icon('plus', 16)} Add</button>`,
+      onClose: () => { if (select.value === '__new') { select.value = last; select.dispatchEvent(new Event('input', { bubbles: true })); } },
+    });
+    const f = $('[data-f]', m.el);
+    const ok = async () => {
+      const name = f.elements.name.value.trim();
+      setFieldError(f, 'name', name ? '' : 'Enter a name');
+      if (!name) return;
+      const saved = await addMasterValue(masterKey, name);
+      if (![...select.options].some(o => o.value === saved)) select.querySelector('option[value="__new"]').insertAdjacentHTML('beforebegin', `<option>${esc(saved)}</option>`);
+      select.value = saved; last = saved;
+      m.close();
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      toast(`“${saved}” added`);
+      onAdded && onAdded(saved);
+    };
+    $('[data-ok]', m.el).onclick = ok;
+    f.onsubmit = e => { e.preventDefault(); ok(); };
+  });
+}
 
 /** Simple segmented control. */
 export const seg = (items, active, attr) => `<div class="seg" role="group">${items.map(([k, l]) =>

@@ -1,4 +1,4 @@
-import { state, saveSetting, hasDemo, removeDemo, loadAll } from '../store.js';
+import { state, saveSetting, hasDemo, removeDemo, loadAll, master, addMasterValue, removeMasterValue, LOCKED_MASTERS } from '../store.js';
 import { esc, $, $$, toast, confirmDialog, alertDialog, fmtDate, modal, setFieldError, pageHead, brandMark } from '../ui.js';
 import { createBackup, inspectBackup, restoreBackup } from '../backup.js';
 import { installPrompt, promptInstall, refreshShell, themePref, setTheme } from '../app.js';
@@ -10,11 +10,12 @@ export async function renderSettings(root) {
   const section = new URLSearchParams(location.hash.split('?')[1] || '').get('s');
   const lb = s.lastBackup ? new Date(s.lastBackup) : null;
   root.innerHTML = `
-    ${pageHead('Settings', { sub: 'Business rules, appearance, security and your data.' })}
+    ${pageHead('Settings', { sub: 'Studio profile, business rules, custom lists, appearance, security and your data.' })}
     <div class="settings-grid">
       <nav class="settings-nav" aria-label="Settings sections">
         <a href="#/studio">${icon('building', 15)} Studio profile ${icon('right', 13)}</a>
         <a href="#st-rules" data-jump>${icon('sliders', 15)} Business rules</a>
+        <a href="#st-masters" data-jump>${icon('list', 15)} Custom masters</a>
         <a href="#st-look" data-jump>${icon('sun', 15)} Appearance</a>
         <a href="#st-lock" data-jump>${icon('lock', 15)} App lock</a>
         <a href="#st-backup" data-jump>${icon('database', 15)} Backup & restore</a>
@@ -39,6 +40,9 @@ export async function renderSettings(root) {
           <div class="form-actions"><button class="btn btn-primary" type="submit">Save settings</button></div>
         </form>
 
+
+        <section class="card settings-section" id="st-masters"><div class="card-head"><div><h2>Custom masters</h2><div class="sub">Lists used in the Works, Accessories and Expenses forms. Removing a value does not change records that already use it.</div></div></div>
+          <div class="masters" data-masters></div></section>
 
         <section class="card settings-section" id="st-look"><div class="card-head"><div><h2>Appearance</h2><div class="sub">Saved on this device.</div></div></div>
           <div class="theme-pick" role="radiogroup" aria-label="Theme">${[['light', 'Studio Light', 'Warm stone, charcoal & bronze'], ['dark', 'Ember Dark', 'Warm black, ember orange'], ['system', 'Match device', 'Follows the phone or PC setting']].map(([k, l, d]) =>
@@ -97,6 +101,8 @@ export async function renderSettings(root) {
     toast('Settings saved');
   };
 
+
+  paintMasters($('[data-masters]', root));
 
   $$('input[name=theme]', root).forEach(r => r.onchange = () => setTheme(r.value));
 
@@ -159,6 +165,44 @@ export async function renderSettings(root) {
     const el = $('#storageInfo', root);
     if (el) el.textContent = `Storage used: ${(est.usage / 1048576).toFixed(1)} MB · Protected from automatic clean-up: ${persisted ? 'yes' : 'no'}`;
   }
+}
+
+const MASTERS = [
+  ['tattooCategories', 'Tattoo categories', 'e.g. Dotwork Tattoo'],
+  ['expenseCategories', 'Expense categories', 'e.g. Internet / Wi-Fi'],
+  ['needleConfigs', 'Needle configurations', 'e.g. CM'],
+  ['needleGauges', 'Needle gauges', 'e.g. 07'],
+  ['needleCounts', 'Needle counts', 'e.g. 18'],
+];
+
+/** Chip lists with remove buttons and an add box, one per master list. */
+function paintMasters(host) {
+  host.innerHTML = MASTERS.map(([key, label, ph]) => {
+    const locked = LOCKED_MASTERS[key] || [], list = master(key);
+    return `<div class="master" data-key="${key}">
+      <div class="master-head"><b>${label}</b><span class="small muted">${list.length}</span></div>
+      <div class="master-chips">${list.map(v => `<span class="mchip">${esc(v)}${locked.includes(v) ? `<span class="mlock" title="Built in: it has its own form and summary">${icon('lock', 12)}</span>`
+        : list.length > 1 ? `<button type="button" aria-label="Remove ${esc(v)}" data-rm="${esc(v)}">${icon('x', 13)}</button>` : ''}</span>`).join('')}</div>
+      <form class="master-add" novalidate><input name="v" placeholder="${ph}" aria-label="Add to ${label}" autocomplete="off" maxlength="${key.startsWith('needle') ? 4 : 40}"><button class="btn btn-sm" type="submit">${icon('plus', 14)} Add</button></form>
+    </div>`;
+  }).join('');
+  $$('.master', host).forEach(box => {
+    const key = box.dataset.key;
+    $$('[data-rm]', box).forEach(b => b.onclick = async () => { await removeMasterValue(key, b.dataset.rm); toast(`“${b.dataset.rm}” removed`); paintMasters(host); });
+    $('form', box).onsubmit = async e => {
+      e.preventDefault();
+      let v = e.target.elements.v.value.trim();
+      if (!v) return;
+      if (key === 'needleGauges' || key === 'needleCounts') {
+        if (!/^\d{1,2}$/.test(v)) return toast('Use a 1–2 digit number', 'err');
+        v = v.padStart(2, '0');
+      }
+      if (key === 'needleConfigs') v = v.toUpperCase();
+      const saved = await addMasterValue(key, v);
+      toast(`“${saved}” added`); paintMasters(host);
+      $(`[data-key="${key}"] input`, host)?.focus();
+    };
+  });
 }
 
 /** Set / change / remove the PIN. Changing or removing needs the current PIN. */

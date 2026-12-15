@@ -39,10 +39,11 @@
         <a href="#/works" data-nav="works" data-ic="brush"><span>Works</span></a>
         <a href="#/accessories" data-nav="accessories" data-ic="package"><span>Accessories</span><em class="count alert" data-count="low" hidden></em></a>
         <a href="#/expenses" data-nav="expenses" data-ic="bolt"><span>Expenses</span></a>
+        <a href="#/reports" data-nav="reports" data-ic="chart"><span>Reports</span><em class="count alert" data-count="due" hidden title="Overdue balances"></em></a>
+        <a href="#/settings" data-nav="settings" data-ic="settings"><span>Settings</span></a>
       </nav>
       <div class="side-spacer"></div>
       <a class="side-settings side-studio" href="#/studio" data-nav="studio" data-ic="building"><span>Studio Profile</span></a>
-      <a class="side-settings" href="#/settings" data-nav="settings" data-ic="settings"><span>Settings & backup</span></a>
     </aside>
 
     <div class="main">
@@ -50,7 +51,7 @@
         <a class="top-brand" href="#/home" aria-label="Home"><span data-logo></span><span class="brand-name" data-studio>VICEROY TATTOOS</span></a>
         <div class="gsearch" role="search">
           <span data-ic-search></span>
-          <input id="gsearch" type="search" placeholder="Search clients & works" autocomplete="off" aria-label="Search clients, works, needles and colours" aria-controls="gsearch-dd" aria-expanded="false">
+          <input id="gsearch" type="search" placeholder="Search clients, works, stock…" autocomplete="off" aria-label="Search clients, works, needles and colours" aria-controls="gsearch-dd" aria-expanded="false">
           <span class="kbd" aria-hidden="true">Ctrl K</span>
           <div class="dropdown" id="gsearch-dd" role="listbox" hidden></div>
         </div>
@@ -62,7 +63,6 @@
             <div class="dropdown notif-dd" id="notifDd" hidden></div>
           </div>
           <a class="icon-btn top-settings" href="#/studio" data-nav="studio" data-ic="building" aria-label="Studio profile" title="Studio profile"></a>
-          <a class="icon-btn top-settings" href="#/settings" data-nav="settings" data-ic="settings" aria-label="Settings and backup" title="Settings & backup"></a>
         </div>
       </header>
       <main id="view" class="view" tabindex="-1"><p class="muted">Loading…</p></main>
@@ -73,8 +73,8 @@
     <a href="#/home" data-nav="home" data-ic="home"><span>Home</span></a>
     <a href="#/clients" data-nav="clients" data-ic="users"><span>Clients</span></a>
     <a href="#/works" data-nav="works" data-ic="brush"><span>Works</span></a>
-    <a href="#/accessories" data-nav="accessories" data-ic="package"><span>Accessories</span><em class="count alert" data-count="low" hidden></em></a>
     <a href="#/expenses" data-nav="expenses" data-ic="bolt"><span>Expenses</span></a>
+    <button type="button" class="more-btn" data-more-btn aria-haspopup="dialog" data-ic="menu"><span>More</span><em class="count alert" data-count="more" hidden></em></button>
   </nav>
   <div id="toasts" class="toasts" aria-live="polite"></div>
   <script type="module" src="js/app.js"></script>

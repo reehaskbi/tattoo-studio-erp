@@ -1,7 +1,7 @@
-// Home: quick actions, three essential KPIs, revenue vs target chart, bookings calendar / list.
+// Home: quick actions, four essential KPIs, revenue vs target chart, bookings calendar / list.
 import {
-  state, getClient, clientName, ledger, collectedBetween, expensesBetween, monthRange, dayInfo, upcomingBookings,
-  workTitle, workEnd, workDays, hoursPerDay, fmtHours, todayISO, isoOf,
+  state, getClient, clientName, ledger, collectedBetween, billedBetween, receivable, pendingWorks, isOverdue, expensesBetween, monthRange,
+  dayInfo, upcomingBookings, workTitle, workEnd, workDays, slotEnd, amountOf, fmtHours, todayISO, isoOf,
 } from '../store.js';
 import { $, $$, esc, money, shortMoney, fmtDay, fmtTime, avatar, seg, pageHead, modal, statusPill, emptyState } from '../ui.js';
 import { icon } from '../icons.js';
@@ -15,9 +15,10 @@ const ui = { view: 'monthly', year: now0.getFullYear(), month: now0.getMonth(), 
 export function renderDashboard(root) {
   const s = state.settings, d0 = new Date();
   const [mFrom, mTo] = monthRange(d0.getFullYear(), d0.getMonth());
-  const rev = collectedBetween(mFrom, mTo), target = +s.monthlyTarget || 0;
+  const rev = collectedBetween(mFrom, mTo), billed = billedBetween(mFrom, mTo);
   const exp = expensesBetween(mFrom, mTo), net = rev - exp;
-  const pct = target ? Math.round(rev / target * 100) : 0;
+  const pct = billed ? Math.round(rev / billed * 100) : 0;
+  const recv = receivable(), pend = pendingWorks(), overdue = pend.filter(isOverdue).length;
   const up = upcomingBookings(7);
   const hr = d0.getHours(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
 
@@ -26,22 +27,27 @@ export function renderDashboard(root) {
       sub: `${greet}, ${esc(s.ownerName)} · ${d0.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}`,
       actions: `<button class="btn" data-add-client>${icon('plus', 16)} Add Client</button><a class="btn btn-primary" href="#/works/new">${icon('plus', 16)} Add Work</a>`,
     })}
-    <div class="kpis">
+    <div class="kpis kpis-4">
       <section class="kpi">
-        <div class="kpi-top"><span class="kpi-ic">${icon('wallet', 18)}</span><span class="kpi-label">Revenue this month</span></div>
-        <div class="kpi-value">${money(rev)}</div>
-        <div class="meter" role="img" aria-label="${pct}% of monthly target"><i style="width:${Math.min(100, pct)}%"></i></div>
-        <div class="kpi-sub"><b>${pct}%</b> of ${money(target)} target</div>
+        <div class="kpi-top"><span class="kpi-ic">${icon('wallet', 18)}</span><span class="kpi-label">Billed &amp; collected · ${d0.toLocaleDateString('en-IN', { month: 'short' })}</span></div>
+        <div class="kpi-pair"><div><span>Billed</span><b>${money(billed)}</b></div><div><span>Collected</span><b>${money(rev)}</b></div></div>
+        <div class="meter" role="img" aria-label="${pct}% of billed amount collected"><i style="width:${Math.min(100, pct)}%"></i></div>
+        <div class="kpi-sub">${rev > billed ? 'Collected includes booking advances' : billed ? `<b>${pct}%</b> of this month’s bills collected` : 'No bills yet this month'}</div>
       </section>
+      <a class="kpi kpi-link" href="#/reports?view=pending">
+        <div class="kpi-top"><span class="kpi-ic warn">${icon('receipt', 18)}</span><span class="kpi-label">Receivable balance</span>${icon('right', 16)}</div>
+        <div class="kpi-value ${recv ? 'warn-t' : ''}">${money(recv)}</div>
+        <div class="kpi-sub">${pend.length ? `${pend.length} pending bill${pend.length > 1 ? 's' : ''}${overdue ? ` · <b class="neg">${overdue} overdue</b>` : ''}` : 'Nothing pending'}</div>
+      </a>
       <section class="kpi">
-        <div class="kpi-top"><span class="kpi-ic">${icon('calendar', 18)}</span><span class="kpi-label">Upcoming bookings</span></div>
+        <div class="kpi-top"><span class="kpi-ic">${icon('calendar', 18)}</span><span class="kpi-label">Upcoming bookings · 7 days</span></div>
         <div class="kpi-value">${up.length}</div>
-        <div class="kpi-sub">${up.length ? `Next: <b>${esc(clientName(getClient(up[0].clientId)))}</b> · ${fmtDay(up[0].startDate)}${up[0].startTime ? ` ${fmtTime(up[0].startTime)}` : ''}` : 'Sessions in the next 7 days'}</div>
+        <div class="kpi-sub">${up.length ? `Next: <b>${esc(clientName(getClient(up[0].clientId)))}</b> · ${fmtDay(up[0].startDate)}${up[0].startTime ? ` ${fmtTime(up[0].startTime)}` : ''}` : 'No sessions scheduled'}</div>
       </section>
       <section class="kpi">
         <div class="kpi-top"><span class="kpi-ic">${icon('trend', 18)}</span><span class="kpi-label">Net profit (after expenses)</span></div>
         <div class="kpi-value ${net < 0 ? 'neg' : ''}">${money(net)}</div>
-        <div class="kpi-sub">${money(rev)} revenue − <a href="#/expenses">${money(exp)} expenses</a></div>
+        <div class="kpi-sub">${money(rev)} collected − <a href="#/expenses">${money(exp)} expenses</a></div>
       </section>
     </div>
 
@@ -167,12 +173,7 @@ function cellState(info, past) {
   return { cls: `c-${main}`, label: main };
 }
 
-function slot(w) {
-  if (!w.startTime) return 'Time TBC';
-  const [h, m] = w.startTime.split(':').map(Number), end = h * 60 + m + Math.round(hoursPerDay(w) * 60);
-  const e = `${String(Math.floor(end / 60) % 24).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
-  return `${fmtTime(w.startTime)} – ${fmtTime(e)}`;
-}
+const slot = w => w.startTime ? `${fmtTime(w.startTime)} – ${fmtTime(slotEnd(w))}` : 'Time TBC';
 
 function workRow(w) {
   const c = getClient(w.clientId);
@@ -181,7 +182,7 @@ function workRow(w) {
     <span class="book-main"><b>${esc(clientName(c))}</b><span>${esc(workTitle(w))}${c?.location ? ` · ${esc(c.location)}` : ''}</span></span>
     <span class="book-when"><b>${fmtDay(w.startDate)}${workDays(w) > 1 ? ` <em>+${workDays(w) - 1}d</em>` : ''}</b><span>${slot(w)}</span></span>
     <span class="book-dur">${icon('clock', 14)} ${fmtHours(w.estHours) || '—'}</span>
-    <span class="book-rate">${money(w.charge)}</span>
+    <span class="book-rate">${money(amountOf(w))}</span>
   </a>`;
 }
 

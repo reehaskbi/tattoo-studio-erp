@@ -1,7 +1,7 @@
 // App shell: router, sidebar / bottom nav, header search, notifications, PWA install.
-import { loadAll, state, clientName, getClient, workTitle, lowNeedles, lowColours, upcomingBookings, hasDemo, todayISO } from './store.js';
+import { loadAll, state, clientName, getClient, workTitle, lowNeedles, lowColours, upcomingBookings, hasDemo, todayISO, pendingWorks, isOverdue, balanceOf } from './store.js';
 import { requestPersistence } from './db.js';
-import { $, $$, esc, fmtDay, fmtTime, brandMark } from './ui.js';
+import { $, $$, esc, fmtDay, fmtTime, fmtDate, money, brandMark, modal } from './ui.js';
 import { icon } from './icons.js';
 import { renderDashboard } from './pages/dashboard.js';
 import { renderClients } from './pages/clients.js';
@@ -10,6 +10,7 @@ import { renderAccessories } from './pages/accessories.js';
 import { renderExpenses } from './pages/expenses.js';
 import { renderSettings } from './pages/settings.js';
 import { renderStudio } from './pages/studio.js';
+import { renderReports } from './pages/reports.js';
 import { lockNow, initAutoLock } from './lock.js';
 
 const routes = [
@@ -22,6 +23,7 @@ const routes = [
   [/^#\/works$/, r => renderWorks(r)],
   [/^#\/accessories$/, r => renderAccessories(r)],
   [/^#\/expenses$/, r => renderExpenses(r)],
+  [/^#\/reports$/, r => renderReports(r)],
   [/^#\/settings$/, r => renderSettings(r)],
   [/^#\/studio$/, r => renderStudio(r)],
   [/^#\/home$/, r => renderDashboard(r)],
@@ -55,6 +57,8 @@ function route(keepScroll = false) {
     const m = path.match(re);
     if (!m) continue;
     const section = path.split('/')[1];
+    const inMore = ['accessories', 'reports', 'settings', 'studio'].includes(section);
+    $$('[data-more-btn]').forEach(b => b.classList.toggle('active', inMore));
     $$('[data-nav]').forEach(a => { const on = a.dataset.nav === section; a.classList.toggle('active', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
     document.body.dataset.page = section;
     if (keepScroll !== true) { window.scrollTo(0, 0); root.classList.remove('enter'); void root.offsetWidth; root.classList.add('enter'); }
@@ -72,6 +76,9 @@ export function refreshShell() {
   $$('[data-logo]').forEach(el => { el.innerHTML = brandMark(32); });
   const low = lowNeedles().length + lowColours().length;
   $$('[data-count="low"]').forEach(el => { el.textContent = low; el.hidden = !low; });
+  const od = pendingWorks().filter(isOverdue).length;
+  $$('[data-count="due"]').forEach(el => { el.textContent = od; el.hidden = !od; });
+  $$('[data-count="more"]').forEach(el => { el.textContent = low + od; el.hidden = !(low + od); });
   const list = notifications();
   const btn = $('#notifBtn');
   btn.innerHTML = icon('bell') + (list.length ? `<span class="badge-dot">${list.length > 9 ? '9+' : list.length}</span>` : '');
@@ -86,6 +93,8 @@ function notifications() {
   if (lc.length) out.push({ cls: 'danger', ic: 'palette', title: `${lc.length} colour${lc.length > 1 ? 's' : ''} low on stock`, sub: lc.slice(0, 4).map(i => i.name).join(', '), href: '#/accessories?tab=colours' });
   const today = upcomingBookings(1).filter(w => w.startDate <= t);
   if (today.length) out.push({ cls: 'info', ic: 'calendar', title: `${today.length} session${today.length > 1 ? 's' : ''} today`, sub: today.map(w => `${fmtTime(w.startTime) || 'All day'} ${clientName(getClient(w.clientId))}`).join(' · '), href: '#/home' });
+  const od = pendingWorks().filter(isOverdue);
+  if (od.length) out.push({ cls: 'warn', ic: 'receipt', title: `${od.length} overdue balance${od.length > 1 ? 's' : ''}`, sub: od.slice(0, 3).map(w => `${clientName(getClient(w.clientId))} ${money(balanceOf(w))} (${fmtDate(w.balanceDueDate)})`).join(', '), href: '#/reports?view=pending' });
   const lb = state.settings.lastBackup, days = lb ? Math.floor((Date.now() - new Date(lb)) / 86400000) : null;
   if ((state.clients.length || state.works.length) && (days === null || days >= 7)) out.push({ cls: 'warn', ic: 'database', title: days === null ? 'No backup yet' : `Last backup ${days} days ago`, sub: 'Your data is stored only on this device', href: '#/settings?s=backup' });
   return out;
@@ -121,6 +130,27 @@ function wireShell() {
     if (e.key === 'Escape') closeMenus();
   });
   wireSearch();
+  $$('[data-more-btn]').forEach(b => b.onclick = openMoreDrawer);
+}
+
+/** Phone drawer with every module (the bottom bar has room for four plus More). */
+function openMoreDrawer() {
+  const low = lowNeedles().length + lowColours().length, od = pendingWorks().filter(isOverdue).length;
+  const item = (href, ic, label, sub, badge = 0) => `<a class="more-item" href="${href}">${icon(ic, 20)}<span><b>${label}</b><span>${sub}</span></span>${badge ? `<em class="count alert">${badge}</em>` : ''}</a>`;
+  const m = modal({
+    title: 'All modules',
+    body: `<nav class="more-grid" aria-label="All modules">
+      ${item('#/home', 'home', 'Home', 'Dashboard & bookings')}
+      ${item('#/clients', 'users', 'Clients', 'Directory')}
+      ${item('#/works', 'brush', 'Works', 'Estimate → Scheduled → Completed')}
+      ${item('#/accessories', 'package', 'Accessories', 'Needles & colours', low)}
+      ${item('#/expenses', 'bolt', 'Expenses', 'Bills & stock purchases')}
+      ${item('#/reports', 'chart', 'Reports', 'Payments & balances due', od)}
+      ${item('#/settings', 'settings', 'Settings', 'Masters, backup, app lock')}
+      ${item('#/studio', 'building', 'Studio Profile', 'Logo, address & PDF text')}
+    </nav>`,
+  });
+  $$('a', m.el).forEach(a => a.addEventListener('click', () => m.close()));
 }
 
 // ---------------- Global search ----------------
@@ -130,11 +160,13 @@ function searchAll(q) {
   const digits = q.replace(/\D/g, '');
   const has = (...v) => v.join(' ').toLowerCase().includes(q);
   const groups = [];
-  const clients = state.clients.filter(c => has(c.firstName, c.lastName, c.nickName, c.location) || (digits.length >= 3 && (c.mobile || '').includes(digits))).slice(0, 5);
+  const clients = state.clients.filter(c => has(c.firstName, c.lastName, c.location) || (digits.length >= 3 && (c.mobile || '').includes(digits))).slice(0, 5);
   if (clients.length) groups.push(['Clients', clients.map(c => ({ ic: 'user', title: clientName(c), sub: [c.mobile, c.location].filter(Boolean).join(' · '), href: `#/clients/view/${c.id}` }))]);
-  const works = state.works.filter(w => has(w.category, w.description, w.invoiceNo, clientName(getClient(w.clientId)))).slice(0, 5);
+  const works = state.works.filter(w => has(w.category, w.description, w.invoiceNo, w.estimateNo, w.bookingNo, clientName(getClient(w.clientId)))).slice(0, 5);
   if (works.length) groups.push(['Works', works.map(w => ({ ic: 'brush', title: `${workTitle(w)} · ${clientName(getClient(w.clientId))}`, sub: `${w.status[0].toUpperCase() + w.status.slice(1)}${w.startDate ? ` · ${fmtDay(w.startDate)}` : ''}`, href: `#/works/edit/${w.id}` }))]);
   const items = state.inventory.filter(i => (i.category === 'Needles' || i.category === 'Ink') && has(i.name)).slice(0, 5);
+  const exps = state.expenses.filter(e => has(e.title, e.category, e.note, e.supplier, e.consumerNo)).slice(0, 4);
+  if (exps.length) groups.push(['Expenses', exps.map(e => ({ ic: 'wallet', title: `${e.title || e.category} · ${money(e.amount)}`, sub: `${e.category} · ${fmtDate(e.date)}`, href: '#/expenses' }))]);
   if (items.length) groups.push(['Accessories', items.map(i => ({ ic: i.category === 'Ink' ? 'palette' : 'needle', title: i.name, sub: `${i.category === 'Ink' ? 'Colour' : 'Needle'} · ${+i.quantity || 0} in stock`, href: `#/accessories?tab=${i.category === 'Ink' ? 'colours' : 'needles'}` }))]);
   return groups;
 }

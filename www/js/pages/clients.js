@@ -1,5 +1,5 @@
 // Clients: total + search, Latest 10 / All, compact rows with view / edit / delete.
-import { state, clientName, getClient, clientWorks, deleteClient, paidOf, balanceOf, workTitle, normalizeMobile } from '../store.js';
+import { state, clientName, getClient, clientWorks, deleteClient, paidOf, balanceOf, amountOf, workTitle, normalizeMobile } from '../store.js';
 import { $, $$, esc, money, fmtDay, avatar, pageHead, iconBtn, emptyState, modal, confirmDialog, alertDialog, toast, statusPill, seg } from '../ui.js';
 import { icon } from '../icons.js';
 import { openClientForm } from '../clientform.js';
@@ -20,7 +20,7 @@ export function renderClients(root, { open = null, view = null } = {}) {
   const paint = () => {
     const q = ui.q.trim().toLowerCase(), digits = q.replace(/\D/g, '');
     let list = state.clients;
-    if (q) list = list.filter(c => [c.firstName, c.lastName, c.nickName, c.location].join(' ').toLowerCase().includes(q) || (digits.length >= 3 && (c.mobile || '').includes(digits)));
+    if (q) list = list.filter(c => [c.firstName, c.lastName, c.location].join(' ').toLowerCase().includes(q) || (digits.length >= 3 && (c.mobile || '').includes(digits)));
     const total = list.length;
     if (ui.tab === 'latest') list = list.slice(0, 10);
     $('[data-count]', root).textContent = q ? `${total} match${total === 1 ? '' : 'es'}` : ui.tab === 'latest' && total > 10 ? `Showing 10 of ${total}` : '';
@@ -47,7 +47,7 @@ function row(c) {
   return `<div class="crow">
     ${avatar(clientName(c), '', 40)}
     <button type="button" class="crow-main" data-view-c="${c.id}">
-      <b>${esc(clientName(c))}${c.nickName ? ` <span class="nick">“${esc(c.nickName)}”</span>` : ''}</b>
+      <b>${esc(clientName(c))}</b>
       <span class="crow-meta"><span>${icon('phone', 13)}${esc(c.mobile || '—')}</span>${c.location ? `<span>${icon('pin', 13)}${esc(c.location)}</span>` : ''}<span class="badge" title="${n} project${n === 1 ? '' : 's'}">${n} project${n === 1 ? '' : 's'}</span></span>
     </button>
     <span class="row-actions">
@@ -68,14 +68,14 @@ async function removeClient(id, done) {
 export function openClientView(id, done) {
   const c = getClient(id);
   const works = clientWorks(id).sort((a, b) => (b.startDate || b.createdAt || '').localeCompare(a.startDate || a.createdAt || ''));
-  const billed = works.reduce((s, w) => s + (+w.charge || 0), 0), paid = works.reduce((s, w) => s + paidOf(w), 0), bal = works.reduce((s, w) => s + balanceOf(w), 0);
+  const billed = works.filter(w => w.status === 'completed').reduce((s, w) => s + amountOf(w), 0), paid = works.reduce((s, w) => s + paidOf(w), 0), bal = works.reduce((s, w) => s + balanceOf(w), 0);
   const m = modal({
     title: clientName(c),
-    subtitle: [c.nickName ? `“${esc(c.nickName)}”` : '', c.age ? `${esc(c.age)} yrs` : '', c.location ? esc(c.location) : ''].filter(Boolean).join(' · '),
+    subtitle: [c.age ? `${esc(c.age)} yrs` : '', c.location ? esc(c.location) : ''].filter(Boolean).join(' · '),
     body: `
       <div class="cv-contact">
         <span>${icon('phone', 15)} ${esc(c.mobile || '—')}</span>
-        ${normalizeMobile(c.mobile) ? `<a class="btn btn-sm btn-wa" href="${esc(waLink(c.mobile, `Hi ${c.nickName || c.firstName},`))}" target="_blank" rel="noopener">${icon('whatsapp', 15)} Chat</a>` : ''}
+        ${normalizeMobile(c.mobile) ? `<a class="btn btn-sm btn-wa" href="${esc(waLink(c.mobile, `Hi ${c.firstName},`))}" target="_blank" rel="noopener">${icon('whatsapp', 15)} Chat</a>` : ''}
       </div>
       <div class="mini-kpis">
         <div><span>Projects</span><b>${works.length}</b></div><div><span>Billed</span><b>${money(billed)}</b></div>
@@ -84,7 +84,7 @@ export function openClientView(id, done) {
       <h4 class="sec-title">Works</h4>
       ${works.length ? `<div class="mini-list">${works.map(w => `<a href="#/works/edit/${w.id}" class="mini-row">
           <span><b>${esc(workTitle(w))}</b><span class="small muted">${w.startDate ? fmtDay(w.startDate) : 'No date yet'}</span></span>
-          ${statusPill(w.status)}<b class="num">${money(w.charge)}</b></a>`).join('')}</div>`
+          ${statusPill(w.status)}<b class="num">${money(amountOf(w))}</b></a>`).join('')}</div>`
         : '<p class="muted small">No works yet.</p>'}`,
     footer: `<button class="btn" data-edit>${icon('edit', 15)} Edit</button><a class="btn btn-primary" href="#/works/new?client=${c.id}">${icon('plus', 16)} Add Work</a>`,
   });

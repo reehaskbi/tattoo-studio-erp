@@ -1,8 +1,9 @@
-// Accessories: needles and ink colours with stock levels.
+// Accessories: needles and ink colours with stock levels. Stock also goes up with
+// Expenses → Consumables & Stock purchases, and needles come off when a work is completed.
 import {
-  state, needlesList, coloursList, saveItem, deleteItem, getItem, itemInUse, stockState, minOf, needleName,
-  NEEDLE_CONFIGS, NEEDLE_GAUGES, NEEDLE_COUNTS, lowNeedles, lowColours,
+  state, needlesList, coloursList, saveItem, deleteItem, getItem, itemInUse, stockState, minOf, needleName, master, lowNeedles, lowColours,
 } from '../store.js';
+import { colourFromName, nameFromColour } from '../colors.js';
 import { $, $$, esc, pageHead, iconBtn, emptyState, modal, confirmDialog, toast, setFieldError } from '../ui.js';
 import { icon } from '../icons.js';
 
@@ -94,17 +95,22 @@ function stockForm(it, done) {
   setTimeout(() => q.select(), 60);
 }
 
+/** <option>s from a master list, keeping a value that is no longer in it. */
+export const opts = (key, val) => [...new Set([...master(key), ...(val ? [val] : [])])].map(x => `<option ${val === x ? 'selected' : ''}>${esc(x)}</option>`).join('');
+
 function needleForm(it, done) {
-  const v = it || { config: 'RL', gauge: '08', count: '03', quantity: 0, minStock: '' };
+  const first = k => master(k).includes({ needleConfigs: 'RL', needleGauges: '08', needleCounts: '03' }[k]) ? { needleConfigs: 'RL', needleGauges: '08', needleCounts: '03' }[k] : master(k)[0];
+  const v = it || { config: first('needleConfigs'), gauge: first('needleGauges'), count: first('needleCounts'), quantity: 0, minStock: '' };
   const m = modal({
     title: it ? 'Edit needle' : 'Add needle',
     body: `<form class="form" data-f novalidate>
       <div class="code-preview"><span class="small muted">Needle code</span><b data-code></b><span class="small muted" data-code-parts></span></div>
       <div class="grid-3">
-        <div class="field"><label for="n-conf">Configuration</label><select id="n-conf" name="config">${NEEDLE_CONFIGS.map(x => `<option ${v.config === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-        <div class="field"><label for="n-g">Gauge</label><select id="n-g" name="gauge">${NEEDLE_GAUGES.map(x => `<option ${v.gauge === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-        <div class="field"><label for="n-c">Count</label><select id="n-c" name="count">${NEEDLE_COUNTS.map(x => `<option ${v.count === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+        <div class="field"><label for="n-conf">Configuration</label><select id="n-conf" name="config">${opts('needleConfigs', v.config)}</select></div>
+        <div class="field"><label for="n-g">Gauge</label><select id="n-g" name="gauge">${opts('needleGauges', v.gauge)}</select></div>
+        <div class="field"><label for="n-c">Count</label><select id="n-c" name="count">${opts('needleCounts', v.count)}</select></div>
       </div>
+      <span class="hint-text">Lists come from <a href="#/settings?s=masters" data-close>Settings → Custom masters</a>.</span>
       <div class="grid-2">
         <div class="field"><label for="n-q">Stock qty</label><input id="n-q" type="number" inputmode="numeric" min="0" name="quantity" value="${+v.quantity || 0}"></div>
         <div class="field"><label for="n-min">Low-stock alert at</label><input id="n-min" type="number" inputmode="numeric" min="0" name="minStock" value="${esc(v.minStock ?? '')}" placeholder="${state.settings.lowStockLevel}"></div>
@@ -132,11 +138,11 @@ function needleForm(it, done) {
 }
 
 function colourForm(it, done) {
-  const v = it || { name: '', hex: '#B33A3A', quantity: 1, minStock: '' };
+  const v = it || { name: '', hex: '#1C1917', quantity: 1, minStock: '' };
   const m = modal({
     title: it ? 'Edit colour' : 'Add colour',
     body: `<form class="form" data-f novalidate>
-      <div class="field"><label for="k-name">Colour name <em>*</em></label><input id="k-name" name="name" value="${esc(v.name)}" placeholder="e.g. Deep Red" autocomplete="off"></div>
+      <div class="field"><label for="k-name">Colour name <em>*</em></label><input id="k-name" name="name" value="${esc(v.name)}" placeholder="e.g. Deep Red, Sky Blue, Triple Black" autocomplete="off"><span class="hint-text" data-match>Type a colour name and the picker follows. Pick a colour and the name is suggested.</span></div>
       <div class="field"><label for="k-hex">Colour</label>
         <div class="picker"><input id="k-hex" type="color" name="hex" value="${esc(v.hex || '#333333')}"><span class="swatch lg" data-sw></span>
           <div><b class="mono" data-hex></b><input type="text" class="hex-in" data-hex-in maxlength="7" aria-label="Hex code" value="${esc((v.hex || '').toUpperCase())}"></div></div></div>
@@ -147,10 +153,25 @@ function colourForm(it, done) {
     </form>`,
     footer: `<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-ok>${icon('check', 16)} ${it ? 'Save' : 'Add colour'}</button>`,
   });
-  const f = $('[data-f]', m.el), el = n => f.elements[n], hexIn = $('[data-hex-in]', m.el);
+  const f = $('[data-f]', m.el), el = n => f.elements[n], hexIn = $('[data-hex-in]', m.el), hint = $('[data-match]', m.el);
   const paint = () => { $('[data-sw]', m.el).style.background = el('hex').value; $('[data-hex]', m.el).textContent = el('hex').value.toUpperCase(); };
-  el('hex').oninput = () => { hexIn.value = el('hex').value.toUpperCase(); paint(); };
-  hexIn.oninput = () => { let h = hexIn.value.trim(); if (!h.startsWith('#')) h = '#' + h; if (/^#[0-9a-f]{6}$/i.test(h)) { el('hex').value = h.toLowerCase(); paint(); } };
+  // Smart two-way sync: name → colour, colour → name (only while the name is empty or was suggested).
+  let nameAuto = !v.name;
+  const setHex = h => { el('hex').value = h.toLowerCase(); hexIn.value = h.toUpperCase(); paint(); };
+  const fromColour = () => {
+    const n = nameFromColour(el('hex').value);
+    if (nameAuto && n) { el('name').value = n; setFieldError(f, 'name', ''); }
+    hint.innerHTML = n ? `Closest name: <b>${esc(n)}</b>${nameAuto ? '' : ` <button type="button" class="link-btn" data-use-name>Use it</button>`}` : '';
+    const use = $('[data-use-name]', hint); if (use) use.onclick = () => { el('name').value = n; nameAuto = true; fromColour(); };
+  };
+  el('name').oninput = () => {
+    nameAuto = !el('name').value.trim();
+    const h = colourFromName(el('name').value);
+    if (h) { setHex(h); hint.innerHTML = `${icon('check', 13)} Colour matched to <b>${esc(el('name').value.trim())}</b> · ${h}`; }
+    else hint.textContent = el('name').value.trim() ? 'Name not recognised — pick the colour below.' : 'Type a colour name and the picker follows. Pick a colour and the name is suggested.';
+  };
+  el('hex').oninput = () => { hexIn.value = el('hex').value.toUpperCase(); paint(); fromColour(); };
+  hexIn.oninput = () => { let h = hexIn.value.trim(); if (!h.startsWith('#')) h = '#' + h; if (/^#[0-9a-f]{6}$/i.test(h)) { el('hex').value = h.toLowerCase(); paint(); fromColour(); } };
   paint();
   const ok = async () => {
     const name = el('name').value.trim();

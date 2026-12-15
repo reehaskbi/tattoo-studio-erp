@@ -6,7 +6,7 @@ import { icon } from './icons.js';
 /** openClientForm({ id, prefill, onSaved(client) }) */
 export function openClientForm({ id = null, prefill = {}, onSaved } = {}) {
   const c = id ? getClient(id) : null;
-  const v = c || { firstName: '', lastName: '', nickName: '', location: '', mobile: '', age: '', ...prefill };
+  const v = c || { firstName: '', lastName: '', location: '', mobile: '', age: '', ...prefill };
   const m = modal({
     title: c ? 'Edit client' : 'Add client',
     body: `<form class="form" novalidate data-client>
@@ -14,9 +14,8 @@ export function openClientForm({ id = null, prefill = {}, onSaved } = {}) {
       <div class="grid-2">
         <div class="field"><label for="c-first">First name <em>*</em></label><input id="c-first" name="firstName" value="${esc(v.firstName)}" autocomplete="off" required></div>
         <div class="field"><label for="c-last">Last name</label><input id="c-last" name="lastName" value="${esc(v.lastName)}" autocomplete="off"></div>
-        <div class="field"><label for="c-nick">Nick name</label><input id="c-nick" name="nickName" value="${esc(v.nickName)}" autocomplete="off"></div>
         <div class="field"><label for="c-loc">Location</label><input id="c-loc" name="location" value="${esc(v.location)}" autocomplete="off"></div>
-        <div class="field"><label for="c-mob">Mobile <em>*</em></label><input id="c-mob" name="mobile" type="tel" inputmode="tel" value="${esc(v.mobile)}" autocomplete="off" required></div>
+        <div class="field"><label for="c-mob">Mobile <em>*</em></label><input id="c-mob" name="mobile" type="tel" inputmode="tel" value="${esc(v.mobile)}" autocomplete="off" required placeholder="10-digit number"></div>
         <div class="field"><label for="c-age">Age</label><input id="c-age" name="age" type="number" inputmode="numeric" min="1" max="120" value="${esc(v.age)}"></div>
       </div>
     </form>`,

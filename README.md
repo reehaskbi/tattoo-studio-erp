@@ -34,35 +34,47 @@ The code is also kept on GitHub at [reehaskbi/tattoo-studio-erp](https://github.
 - **Palette:** warm stone surface `#FAF8F5`, white cards, charcoal ink `#1C1917` for primary actions, terracotta/bronze `#B47B56` accents. All colours are CSS variables at the top of `www/css/styles.css`.
 - **Typography:** Inter for the interface, Fraunces for headings, tabular numerals for money.
 - **Themes:** *Studio Light* (above) and *Ember Dark*: warm black with a brown glow at the top, `#1C1715` cards, ember orange `#FF6B1A` for primary actions and the chart, and Plus Jakarta Sans for all text. Switch with the sun/moon button in the header or Settings → Appearance (Light, Dark or Match device). The choice is saved per device. Dark values are the `[data-theme="dark"]` block in `styles.css`.
-- **Layout:** bottom navigation and a two-row header (brand + full-width search) on phones; sidebar from 900px. Settings & backup sit behind the gear icon, outside the five main sections.
+- **Layout:** a two-row header on phones (brand + full-width search that is never cut off), bottom bar with a More drawer; fixed sidebar from 900px.
 
-## Modules
+## Modules (7)
 
-- **Home:** `+ Add Client` and `+ Add Work`; KPIs for revenue this month vs. target, upcoming bookings (next 7 days) and net profit after expenses; Sales Revenue vs. Target chart (Yearly / Monthly / Weekly / Daily, year and month selectors); bookings in calendar view (rates in each day, green free / red booked / orange estimate, diagonal split for shared days; tap a day to see or add work) or list view.
-- **Clients:** total + search, Latest 10 / All, compact rows with view / edit / delete. The add/edit modal (first, last and nick name, location, mobile, age) blocks a mobile number that is already registered and shows that client's name and location. A client with works cannot be deleted until the works are.
-- **Works:** works-done counter, Latest 10 / All Works, status and category filters, compact cards with square thumbnail, amount, balance and a **Preview & Send PDF** button. The form: registered-client autocomplete (or register a new one inline), Estimate → Scheduled → Completed, category, description, start/end dates with total days, start time, estimated hours (planning) separate from actual time taken, needles and colours from Accessories, square-cropped image, charge / paid / balance, GPAY / EMI / CASH and a note.
-- **Accessories:** Needles and Colours tabs with low-stock badges. Needles: 2-column cards on phones, a table on desktop, Update Stock popup, and an add form that builds the code from gauge + count + configuration (`08` + `03` + `RL` = `0803RL`). Colours: swatch, name, bottles in stock, colour picker with hex input.
-- **Expenses:** month navigator, total expenses and electricity total, add/edit modal (Electricity Bill by default, Studio Rent, Consumables / Maintenance, Other), and a ledger with category icons.
+Phones: bottom bar with Home, Clients, Works, Expenses and **More** (a drawer with all modules). Desktop: fixed sidebar with all seven, Studio Profile below.
+
+- **Home:** `+ Add Client` and `+ Add Work`; four KPIs: billed & collected this month, receivable balance (opens the pending list in Reports), upcoming bookings (7 days), net profit after expenses; Sales Revenue vs. Target chart (Yearly / Monthly / Weekly / Daily); bookings in calendar view (green free / red booked / orange estimate, diagonal split) or list view.
+- **Clients:** total + search, Latest 10 / All, compact rows (initials, name, mobile, location, projects) with view / edit / delete. The form has 5 fields (first name, last name, location, mobile, age) and blocks a mobile number that is already registered, showing that client's name and location.
+- **Works:** works-done counter; Latest 10 / All Works / Balance Due; status and category filters (custom categories included). Cards show the final photo (or the reference), status, `Rescheduled Nx`, `Due: ₹X (date)`, the amount, **Preview & Share PDF**, **Reschedule** (scheduled works), edit and delete.
+  The form is a 3-stage stepper and the work is saved under the active stage. Earlier stages fold into a summary; later stages are hidden.
+  1. **Enquiry / Estimate:** registered client, category (+ add custom), description & placement, reference image, estimated needles & colours, estimated hours, estimated charge.
+  2. **Scheduled:** start / end date, total days, slot start / end time, optional advance (amount, GPAY / CASH / EMI, date). **Reschedule** is a separate action: new date / time and an optional reason. It increments the counter and keeps the old dates in a history.
+  3. **Completed:** final photo (square crop), actual time, needles & colours used (pre-filled from the estimate), service charge, discount, advance paid (shown only if one was taken), split payments (`+ Add Payment`, each with amount, mode and date), live balance due, and a promised date while a balance remains. There is also an aftercare / session note.
+- **Accessories:** Needles and Colours tabs (2-column cards on phones, a table on desktop), low-stock badges, Update Stock. Needle codes are built from the configuration / gauge / count masters. The colour form syncs name and colour both ways: typing "Deep Red", "Sky Blue" or "Triple Black" sets the picker, and picking a colour suggests the closest name (`js/colors.js`).
+- **Expenses:** month navigator; totals for the month, electricity, rent and stock purchases. The form changes with the category:
+  - Electricity: billing period and consumer no.
+  - Studio Rent: rent month and GPAY / CASH / Bank.
+  - Consumables & Stock: Needle / Colour / General. A needle or colour can be picked or created inline, and its quantity is **added to Accessories stock** when the expense is saved. Editing or deleting the expense moves the stock back.
+  - Maintenance, Other and custom categories: note and `+ Add Custom Field` key/value pairs.
+  The ledger has category filters and a short detail line for each expense.
+- **Reports:** Today / This Week / This Month / This Year / Custom Range; total billed, total collected, GPAY / CASH / EMI totals, advances, total receivable; pending balances ledger (promised date, overdue flag, WhatsApp reminder, Record payment); transaction log (date, client, work, Advance / Final, mode, amount).
+- **Settings:** business rules, **Custom masters** (needle configurations, gauges, counts, tattoo categories, expense categories; the three expense categories with their own forms are locked), appearance, app lock, backup, demo data. **Studio Profile** holds the logo, address, contact, UPI and the text printed on PDFs.
 
 ## Behaviour notes
 
-- **Revenue = money collected.** Each work keeps a payments ledger. When you change the Paid amount, the difference is recorded on that day (or, for a newly entered work that was completed in the past, on its end date). The chart, Revenue this month and Net Profit all read this ledger, so they update as soon as a work is saved.
-- **Net profit** = revenue collected in the month − expenses dated in that month.
-- **Branding:** VICEROY TATTOOS is the default studio name, and its logo (`www/img/logo.jpg`, from `UI/logo.jpg`) is the default logo in the app, on PDFs and in the installed-app icons (`www/icons/`, made from the same logo; don't re-run `tools/make-icons.js`, which draws the old mark). Installs that still had the old INKHOUSE name switch to VICEROY TATTOOS on first load.
-- **Studio Profile** (sidebar, or the building icon in the phone header): logo (upload a PNG/JPEG to replace the default, or go back to it with *Use default logo*), studio name, tagline, your name, street / city / district / state / PIN, phone & WhatsApp, Instagram, UPI ID, other payment details, estimate validity, estimate terms and aftercare text. *Sample estimate* / *Sample invoice* preview the PDFs without saving anything.
-- **PDF estimates & invoices:** A4 pages drawn on canvas (~216 dpi) and packed into a PDF by `js/pdf.js`, with no libraries, so it works offline. Estimates get EST-0001 … and invoices INV-0001 … once each. The invoice shows a PAID IN FULL or PARTIAL / BALANCE DUE stamp, equipment used, payment details, the aftercare guide and a signatory line.
-- **Sending:** the preview has *Download PDF* and *Send PDF on WhatsApp*. On phones the PDF goes through the share sheet (`navigator.share` with the file). On computers it downloads and opens `wa.me` with a short message, so you attach the file. Nothing is sent automatically.
-- **Calendar:** each work blocks its estimated hours spread over its days (a whole working day when no estimate is set). A day is full at the "working hours per day" setting; less than that shows a diagonal split with green. Day rate on a free day comes from Settings.
-- **Stock:** marking a work Completed takes one of each selected needle from stock; changing the status back, changing the needles or deleting the work returns it. Colours are tagged on works but not counted down.
-- **Low stock:** a needle or colour is low at or below its own alert level, or the default from Settings.
-- **Upgrading from the multi-artist version:** existing works become Estimate (Consultation, Design Pending, Cancelled), Scheduled (Scheduled, In Progress) or Completed; price → charge, duration → estimated hours, project name / placement are folded into the description, and payment history is kept. Artists, reports, stock movements and aftercare follow-ups are no longer shown but stay in the database and in backups.
+- **Money:** each work keeps a list of payments, each marked `advance` or `payment`. Billed = service charge − discount of works completed in the period, dated on the work's end date. Collected = all payments by their date, advances included. Balance due = billed − advance − split payments. Net profit = collected − expenses in the month.
+- **PDFs** (A4, drawn on canvas by `js/docs.js` and packed by `js/pdf.js`, no libraries, offline):
+  - **Estimate** `EST-0001` shows the quote.
+  - **Booking** `BKG-0001` shows the slot, est. duration and est. charge. It becomes an **Advance Receipt** with an itemised advance section only when an advance was collected.
+  - **Invoice** `INV-0001` shows a PAID IN FULL / BALANCE DUE stamp, actual time and equipment used. Discount and advance rows appear only when non-zero, then each split payment, a GPAY / CASH split summary, the balance and its promised date, the aftercare guide and a signatory line.
+  The work's stage picks which document opens.
+- **Sending:** *Send PDF on WhatsApp* uses the share sheet with the file on phones (`navigator.share({ files })`). On computers it downloads the PDF and opens `wa.me` with the message.
+- **Stock:** completing a work takes one of each needle used from stock (reversed if the stage goes back or the work is deleted). Stock purchases in Expenses add to it.
+- **Upgrading:** older works are converted when the app opens. Payments before the session date become advances, refund corrections are merged into one final payment, the old charge becomes the estimated charge, and the tagged needles / colours become the estimated materials. "Consumables / Maintenance" expenses become "Consumables & Stock → General Consumable". Totals are unchanged.
 
 ## Data, backup & restore
 
 - Data lives in this browser's storage on this device. Clearing the site's data or uninstalling deletes it, so **back up regularly** (Settings & backup).
 - **Backup** makes a `.tsbak` file with every record, image and setting (never the PIN). On Android it opens the share sheet.
 - **Restore** checks the whole file first, then **replaces** all data on the device. Backups from older versions still restore and are migrated on load.
-- Format: JSON Lines. Line 1 is a header (`app`, `format`, `createdAt`, `counts`), and each later line is `{"s": "<store>", "v": {record}}`. Format 3 adds the `expenses` store.
+- Format: JSON Lines. Line 1 is a header (`app`, `format`, `createdAt`, `counts`), and each later line is `{"s": "<store>", "v": {record}}`. Format 3 adds the `expenses` store; format 4 adds advance / split payments, master lists and expense details.
 
 ## Android app later
 
@@ -92,7 +104,9 @@ www/
   js/cropper.js         square image crop with live preview
   js/chart.js           revenue bars + target line (canvas)
   js/demo.js, backup.js, lock.js, icons.js
-  js/pages/*.js         dashboard, clients, works, accessories, expenses, settings
+  js/docs.js            estimate / booking / invoice PDF pages
+  js/colors.js          colour name ↔ hex for the Add Colour form
+  js/pages/*.js         dashboard, clients, works, accessories, expenses, reports, settings, studio
 serve.js                local static server
 tools/make-icons.js     regenerates the PNG app icons
 ```

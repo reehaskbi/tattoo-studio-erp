@@ -1,15 +1,15 @@
 // Editorial A4 estimate & invoice, drawn on canvas pages (≈216 dpi) and packed into a PDF by pdf.js.
 // Always uses the light studio palette, whatever theme the app is in.
 import {
-  state, getClient, clientName, getItem, paidOf, balanceOf, workTitle, workEnd, workDays, hoursPerDay,
-  fmtHours, fmtMins, studioAddressLines, addDaysISO, todayISO,
+  state, getClient, clientName, getItem, paidOf, advanceOf, finalPayments, balanceOf, billedOn, workTitle, workEnd, workDays,
+  fmtHours, fmtMins, studioAddressLines, addDaysISO, todayISO, slotEnd,
 } from './store.js';
 import { money, fmtDate, fmtTime, logoSrc } from './ui.js';
 import { A4, pagesToPdf } from './pdf.js';
 
 const S = 3;                      // pixels per point
 const W = A4.w, H = A4.h, M = 42; // page size and margin in points
-const FOOT = 46;                  // space kept for the page footer
+const FOOT = 24;                  // space kept for the page footer
 const C = {
   ink: '#1C1917', ink2: '#44403C', muted: '#78716C', faint: '#A8A29E', line: '#E7E5E4', stone: '#FAF8F5',
   bronze: '#B47B56', bronzeSoft: '#F7EFE8', emerald: '#047857', emeraldSoft: '#ECFDF5', amber: '#B45309', amberSoft: '#FFFBEB',
@@ -72,12 +72,12 @@ class Sheet {
       this.y = M + 30;
     }
   }
-  ensure(h) { if (this.y + h > H - M - FOOT) this.add(); }
+  ensure(h) { if (this.y + h > H - M - FOOT) this.add(); return this.ctx; }
 }
 
 // ---------------- shared blocks ----------------
 async function masthead(sh, d) {
-  const ctx = sh.ctx, s = state.settings, y0 = M + 4, LOGO = 62;
+  let ctx = sh.ctx, s = state.settings, y0 = M + 4, LOGO = 62;
   // logo or monogram emblem
   const img = await loadImage(logoSrc());
   if (img) {
@@ -131,7 +131,7 @@ async function masthead(sh, d) {
 
 /** Two side-by-side cards. Each: { title, lines: [{ text, bold?, big? } | { k, v }] }. */
 function cards(sh, left, right) {
-  const ctx = sh.ctx, gap = 14, cw = (W - 2 * M - gap) / 2, pad = 14;
+  let ctx = sh.ctx, gap = 14, cw = (W - 2 * M - gap) / 2, pad = 14;
   const measure = card => {
     let h = pad + 12;
     for (const l of card.lines) {
@@ -141,7 +141,7 @@ function cards(sh, left, right) {
     return h + pad - 4;
   };
   const h = Math.max(measure(left), measure(right));
-  sh.ensure(h + 16);
+  ctx = sh.ensure(h + 16);
   [left, right].forEach((card, i) => {
     const x = M + i * (cw + gap), y = sh.y;
     box(ctx, x, y, cw, h, { fill: C.stone, stroke: C.line, r: 9 });
@@ -162,13 +162,13 @@ function cards(sh, left, right) {
 
 /** Labelled box with bullet lines (terms, aftercare). */
 function noteBox(sh, title, text, { tint = C.bronzeSoft, bar = C.bronze, extra = '' } = {}) {
-  const ctx = sh.ctx, w = W - 2 * M, pad = 14, inner = w - 2 * pad - 12;
+  let ctx = sh.ctx, w = W - 2 * M, pad = 14, inner = w - 2 * pad - 12;
   const paras = String(text || '').split('\n').map(t => t.trim()).filter(Boolean);
   if (!paras.length && !extra) return;
   const lines = paras.map(p => wrap(ctx, p, inner, { size: 8.3 }));
   const extraLines = extra ? wrap(ctx, extra, inner + 12, { size: 8.3, style: 'italic' }) : [];
   const h = pad + 16 + lines.reduce((a, l) => a + l.length * 11 + 3, 0) + (extraLines.length ? extraLines.length * 11 + 6 : 0) + pad - 6;
-  sh.ensure(h + 14);
+  ctx = sh.ensure(h + 14);
   const y = sh.y;
   box(ctx, M, y, w, h, { fill: tint, r: 9 });
   ctx.fillStyle = bar; ctx.fillRect(M, y + 10, 2.5, h - 20);
@@ -184,7 +184,7 @@ function noteBox(sh, title, text, { tint = C.bronzeSoft, bar = C.bronze, extra =
 }
 
 function equipment(sh, w) {
-  const ctx = sh.ctx;
+  let ctx = sh.ctx;
   const needles = (w.needles || []).map(getItem).filter(Boolean), colours = (w.colours || []).map(getItem).filter(Boolean);
   if (!needles.length && !colours.length) return;
   const chips = [...needles.map(n => ({ t: n.name })), ...colours.map(c => ({ t: c.name, hex: c.hex || '#999' }))];
@@ -192,7 +192,7 @@ function equipment(sh, w) {
   // measure rows
   let x = M, rows = 1;
   for (const c of chips) { font(ctx, 8, 600); const cw = ctx.measureText(c.t).width + (c.hex ? 26 : 16); if (x + cw > maxX) { rows++; x = M; } x += cw + 6; }
-  sh.ensure(22 + rows * 22);
+  ctx = sh.ensure(22 + rows * 22);
   label(ctx, 'Sterile equipment used', M, sh.y);
   x = M; let y = sh.y + 9;
   for (const c of chips) {
@@ -203,7 +203,7 @@ function equipment(sh, w) {
     txt(ctx, c.t, x + (c.hex ? 18 : 8), y + 11.6, { size: 8, weight: 600, color: C.ink2 });
     x += cw + 6;
   }
-  sh.y = y + 34;
+  sh.y = y + 30;
 }
 
 function pageFooters(sh, w) {
@@ -228,12 +228,12 @@ function fillText(t) {
 
 /** Closing note: heading + message (both editable in Studio Profile), with a sign-off or signatory line. */
 function closing(sh, title, note, { sign = '', signatory = '' } = {}) {
-  const ctx = sh.ctx, textW = W - 2 * M - (signatory ? 210 : 0);
+  let ctx = sh.ctx, textW = W - 2 * M - (signatory ? 210 : 0);
   const heads = title?.trim() ? wrap(ctx, fillText(title).trim(), textW, { size: 13.5, family: SERIF, style: 'italic' }) : [];
   const notes = note?.trim() ? wrap(ctx, fillText(note).trim(), textW, { size: 8.3 }) : [];
   const h = Math.max(heads.length * 17 + notes.length * 11 + (sign ? 16 : 0), signatory ? 50 : 0);
   if (!h) return;
-  sh.ensure(h + 18);
+  ctx = sh.ensure(h + 8);
   let y = sh.y + 14;
   heads.forEach(t => { txt(ctx, t, M, y, { size: 13.5, family: SERIF, style: 'italic' }); y += 17; });
   if (heads.length) y -= 1;
@@ -248,18 +248,74 @@ function closing(sh, title, note, { sign = '', signatory = '' } = {}) {
   sh.y += h + 18;
 }
 
-const slotText = w => {
-  if (!w.startTime) return 'To be confirmed';
-  const [h, m] = w.startTime.split(':').map(Number), end = h * 60 + m + Math.round(hoursPerDay(w) * 60);
-  return `${fmtTime(w.startTime)} – ${fmtTime(`${String(Math.floor(end / 60) % 24).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`)}`;
-};
+const slotText = w => w.startTime ? `${fmtTime(w.startTime)} – ${fmtTime(slotEnd(w))}` : 'To be confirmed';
 const dateText = w => w.startDate ? `${fmtDate(w.startDate)}${workEnd(w) !== w.startDate ? ` – ${fmtDate(workEnd(w))}` : ''}` : 'To be confirmed';
 const clientLines = c => [{ text: clientName(c), big: true }, c?.mobile ? { text: `Mobile  ${c.mobile}` } : null, c?.location ? { text: c.location } : null].filter(Boolean);
+
+// ---------------- scope table (estimate & booking) ----------------
+function scopeTable(sh, w) {
+  let ctx = sh.ctx, cols = [M, M + 108, W - M - 160, W - M];
+  const desc = wrap(ctx, w.description || '—', cols[2] - cols[1] - 14, { size: 8.6 });
+  const cat = wrap(ctx, workTitle(w), cols[1] - cols[0] - 10, { size: 9, weight: 600 });
+  const rowH = Math.max(desc.length, cat.length) * 11.5 + 18;
+  ctx = sh.ensure(26 + rowH + 80);
+  label(ctx, 'Scope of work', M, sh.y); sh.y += 12;
+  hline(ctx, M, W - M, sh.y + 8, C.ink, 0.9);
+  txt(ctx, 'CATEGORY', cols[0], sh.y + 3, { size: 6.8, weight: 700, color: C.muted, ls: 1 });
+  txt(ctx, 'DESIGN DESCRIPTION & PLACEMENT', cols[1], sh.y + 3, { size: 6.8, weight: 700, color: C.muted, ls: 1 });
+  txt(ctx, 'EST. TIME', cols[2] + 10, sh.y + 3, { size: 6.8, weight: 700, color: C.muted, ls: 1 });
+  txt(ctx, 'EST. CHARGE', cols[3], sh.y + 3, { size: 6.8, weight: 700, color: C.muted, ls: 1, align: 'right' });
+  const y = sh.y + 24;
+  cat.forEach((t, j) => txt(ctx, t, cols[0], y + j * 11.5, { size: 9, weight: 600 }));
+  desc.forEach((t, j) => txt(ctx, t, cols[1], y + j * 11.5, { size: 8.6, color: C.ink2 }));
+  txt(ctx, fmtHours(w.estHours) || 'TBC', cols[2] + 10, y, { size: 8.6 });
+  txt(ctx, money(w.estCharge), cols[3], y, { size: 9.5, weight: 600, align: 'right' });
+  sh.y += 12 + rowH;
+  hline(ctx, M, W - M, sh.y);
+  sh.y += 18;
+}
+
+/**
+ * Left: a bordered note box (title + text lines + optional itemised rows).
+ * Right: a dark summary box with rows and one big total.
+ */
+function summaryPair(sh, left, right) {
+  let ctx = sh.ctx, sumW = 228, sx = W - M - sumW, noteW = sx - M - 18;
+  const textLines = (left.text || []).flatMap(t => wrap(ctx, t.s, noteW - 24, { size: 8.3, weight: t.bold ? 600 : 400 }).map(s => ({ s, bold: t.bold, color: t.color })));
+  const items = left.items || [];
+  const nh = 34 + items.length * 14 + (items.length && textLines.length ? 6 : 0) + textLines.length * 11 + 4;
+  const rows = right.rows || [];
+  const rh = 18 + rows.length * 17 + 52;
+  const h = Math.max(nh, rh);
+  ctx = sh.ensure(h + 16);
+  const y0 = sh.y;
+  box(ctx, M, y0, noteW, h, { stroke: C.line, r: 9 });
+  label(ctx, left.title, M + 12, y0 + 16);
+  let ly = y0 + 32;
+  for (const [k, v] of items) { txt(ctx, k, M + 12, ly, { size: 8.3, color: C.ink2 }); txt(ctx, v, M + noteW - 12, ly, { size: 8.6, weight: 600, align: 'right' }); ly += 14; }
+  if (items.length && textLines.length) ly += 6;
+  textLines.forEach(t => { txt(ctx, t.s, M + 12, ly, { size: 8.3, weight: t.bold ? 600 : 400, color: t.color || (t.bold ? C.ink : C.ink2) }); ly += 11; });
+
+  box(ctx, sx, y0, sumW, h, { fill: C.ink, r: 9 });
+  let ry = y0 + 22;
+  for (const [k, v] of rows) {
+    txt(ctx, k, sx + 16, ry, { size: 8.2, color: '#D6CFC9' });
+    txt(ctx, v, sx + sumW - 16, ry, { size: 9, weight: 600, color: '#fff', align: 'right' });
+    ry += 17;
+  }
+  if (rows.length) { ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(sx + 16, ry - 8); ctx.lineTo(sx + sumW - 16, ry - 8); ctx.stroke(); }
+  const ty = y0 + h - 16;
+  txt(ctx, right.totalLabel, sx + 16, ty - 26, { size: 7, weight: 700, color: '#D9C2B0', ls: 1.4 });
+  txt(ctx, right.total, sx + sumW - 16, ty, { size: 21, weight: 700, color: '#fff', align: 'right' });
+  sh.y += h + 18;
+}
+
+const upiLine = (s, what) => s.upiId ? [{ s: `UPI for ${what}: ${s.upiId}`, bold: true }] : [];
 
 // ---------------- estimate ----------------
 export async function renderEstimate(w) {
   await fontsReady();
-  const s = state.settings, c = getClient(w.clientId) || w._client, paid = paidOf(w);
+  const s = state.settings, c = getClient(w.clientId) || w._client;
   const issued = w.estimateDate || todayISO(), valid = +s.estimateValidDays || 7;
   const sh = new Sheet({ studio: s.studioName, kind: 'Estimate', no: w.estimateNo });
   await masthead(sh, {
@@ -268,47 +324,48 @@ export async function renderEstimate(w) {
   });
   cards(sh,
     { title: 'Prepared for', lines: clientLines(c) },
-    { title: 'Session schedule', lines: [{ k: 'Appointment', v: dateText(w) }, { k: 'Time slot', v: slotText(w) }, { k: 'Est. duration', v: (fmtHours(w.estHours) || 'To be confirmed') + (workDays(w) > 1 ? ` · ${workDays(w)} days` : '') }] });
+    { title: 'Estimate summary', lines: [{ k: 'Category', v: workTitle(w) }, { k: 'Est. duration', v: fmtHours(w.estHours) || 'To be confirmed' }, { k: 'Preferred date', v: w.startDate ? dateText(w) : 'To be scheduled' }] });
+  scopeTable(sh, w);
+  summaryPair(sh,
+    { title: 'Booking & advance', text: [{ s: 'A booking advance confirms your appointment and is adjusted against the final bill. The final price may change if the design, size or placement changes.' }, ...upiLine(s, 'advance')] },
+    { rows: [], totalLabel: 'TOTAL ESTIMATED COST', total: money(w.estCharge) });
+  noteBox(sh, 'Studio terms', s.estimateTerms);
+  closing(sh, s.estimateClosingTitle, s.estimateClosingNote, { sign: `— ${s.ownerName || s.studioName}, ${s.studioName}` });
+  pageFooters(sh, w);
+  return sh.pages;
+}
 
-  // scope table
-  const ctx = sh.ctx, cols = [M, M + 108, W - M - 160, W - M];
-  const desc = wrap(ctx, w.description || '—', cols[2] - cols[1] - 14, { size: 8.6 });
-  const cat = wrap(ctx, workTitle(w), cols[1] - cols[0] - 10, { size: 9, weight: 600 });
-  const rowH = Math.max(desc.length, cat.length) * 11.5 + 18;
-  sh.ensure(26 + rowH + 80);
-  label(ctx, 'Scope of work', M, sh.y); sh.y += 12;
-  hline(ctx, M, W - M, sh.y + 8, C.ink, 0.9);
-  txt(ctx, 'CATEGORY', cols[0], sh.y + 3, { size: 6.8, weight: 700, color: C.muted, ls: 1 });
-  txt(ctx, 'DESIGN DESCRIPTION & PLACEMENT', cols[1], sh.y + 3, { size: 6.8, weight: 700, color: C.muted, ls: 1 });
-  txt(ctx, 'EST. TIME', cols[2] + 10, sh.y + 3, { size: 6.8, weight: 700, color: C.muted, ls: 1 });
-  txt(ctx, 'EST. CHARGE', cols[3], sh.y + 3, { size: 6.8, weight: 700, color: C.muted, ls: 1, align: 'right' });
-  let y = sh.y + 24;
-  cat.forEach((t, j) => txt(ctx, t, cols[0], y + j * 11.5, { size: 9, weight: 600 }));
-  desc.forEach((t, j) => txt(ctx, t, cols[1], y + j * 11.5, { size: 8.6, color: C.ink2 }));
-  txt(ctx, fmtHours(w.estHours) || 'TBC', cols[2] + 10, y, { size: 8.6 });
-  txt(ctx, money(w.charge), cols[3], y, { size: 9.5, weight: 600, align: 'right' });
-  sh.y += 12 + rowH;
-  hline(ctx, M, W - M, sh.y);
-  sh.y += 18;
-
-  // summary
-  const sumW = 220, sx = W - M - sumW, noteW = sx - M - 18;
-  const note = paid
-    ? `Advance received: ${money(paid)} (${w.paymentMode}). The remaining ${money(Math.max(0, w.charge - paid))} is payable on the day of the session.`
-    : 'A booking advance confirms your appointment and is adjusted against the final bill.';
-  const noteLines = wrap(ctx, note, noteW - 24, { size: 8.3 });
-  const upi = s.upiId ? wrap(ctx, `UPI for advance: ${s.upiId}`, noteW - 24, { size: 8.3, weight: 600 }) : [];
-  const nh = 34 + (noteLines.length + upi.length) * 11;
-  sh.ensure(Math.max(nh, 64) + 16);
-  box(ctx, M, sh.y, noteW, nh, { stroke: C.line, r: 9 });
-  label(ctx, 'Advance & booking', M + 12, sh.y + 16);
-  noteLines.forEach((t, j) => txt(ctx, t, M + 12, sh.y + 31 + j * 11, { size: 8.3, color: C.ink2 }));
-  upi.forEach((t, j) => txt(ctx, t, M + 12, sh.y + 31 + (noteLines.length + j) * 11, { size: 8.3, weight: 600 }));
-  box(ctx, sx, sh.y, sumW, 64, { fill: C.ink, r: 9 });
-  txt(ctx, 'TOTAL ESTIMATED COST', sx + 16, sh.y + 22, { size: 7, weight: 700, color: '#D9C2B0', ls: 1.4 });
-  txt(ctx, money(w.charge), sx + sumW - 16, sh.y + 49, { size: 22, weight: 700, color: '#fff', align: 'right' });
-  sh.y += Math.max(nh, 64) + 18;
-
+// ---------------- booking / advance receipt ----------------
+export async function renderBooking(w) {
+  await fontsReady();
+  const s = state.settings, c = getClient(w.clientId) || w._client;
+  const advs = (w.payments || []).filter(p => p.type === 'advance' && +p.amount > 0), adv = advanceOf(w);
+  const issued = w.bookingDate || todayISO();
+  const sh = new Sheet({ studio: s.studioName, kind: 'Booking', no: w.bookingNo });
+  const meta = [['Booking No.', w.bookingNo || '—'], ['Issued', fmtDate(issued)]];
+  if (w.estimateNo) meta.push(['Estimate ref.', w.estimateNo]);
+  await masthead(sh, {
+    kind: adv > 0 ? 'ADVANCE RECEIPT' : 'BOOKING',
+    meta,
+    stamp: { text: 'SLOT CONFIRMED', color: C.bronze, soft: C.bronzeSoft },
+  });
+  const appt = [{ k: 'Date', v: dateText(w) }, { k: 'Time slot', v: slotText(w) }, { k: 'Est. duration', v: (fmtHours(w.estHours) || 'To be confirmed') + (workDays(w) > 1 ? ` · ${workDays(w)} days` : '') }];
+  const rs = w.reschedules || [];
+  if (rs.length) appt.push({ k: 'Rescheduled', v: `${rs.length}x · was ${fmtDate(rs.at(-1).startDate)}` });
+  cards(sh, { title: 'Booked for', lines: clientLines(c) }, { title: 'Appointment', lines: appt });
+  scopeTable(sh, w);
+  const rest = Math.max(0, (+w.estCharge || 0) - adv);
+  if (adv > 0) {
+    summaryPair(sh,
+      { title: 'Advance received', items: advs.map(p => [`${p.mode} · ${fmtDate(p.date)}`, money(p.amount)]),
+        text: [{ s: `The advance is adjusted against your final bill. The remaining ${money(rest)} (estimated) is payable on the day of the session.` }, ...upiLine(s, 'the balance')] },
+      { rows: [['Estimated charge', money(w.estCharge)], ['Advance paid', '− ' + money(adv)]], totalLabel: 'BALANCE AT SESSION', total: money(rest) });
+  } else {
+    summaryPair(sh,
+      { title: 'Your booking', text: [{ s: 'Your slot is reserved. The full amount is payable on the day of the session, and the final price may change if the design changes.' }, ...upiLine(s, 'payments')] },
+      { rows: [], totalLabel: 'TOTAL ESTIMATED COST', total: money(w.estCharge) });
+  }
+  noteBox(sh, 'Before your session', 'Eat a proper meal and stay hydrated. Avoid alcohol for 24 hours before the session.\nWear comfortable clothing that gives easy access to the placement.\nPlease arrive 10 minutes early. Message us on WhatsApp if you need to change the slot.');
   noteBox(sh, 'Studio terms', s.estimateTerms);
   closing(sh, s.estimateClosingTitle, s.estimateClosingNote, { sign: `— ${s.ownerName || s.studioName}, ${s.studioName}` });
   pageFooters(sh, w);
@@ -316,30 +373,38 @@ export async function renderEstimate(w) {
 }
 
 // ---------------- invoice ----------------
+/** "GPAY: ₹1,000 | CASH: ₹2,500" */
+export function modeSplit(w) {
+  const t = {};
+  for (const p of w.payments || []) if (+p.amount) t[p.mode] = (t[p.mode] || 0) + (p.type === 'refund' ? -1 : 1) * +p.amount;
+  return Object.entries(t).filter(([, v]) => v).map(([k, v]) => `${k}: ${money(v)}`).join(' | ');
+}
+
 export async function renderInvoice(w) {
   await fontsReady();
-  const s = state.settings, c = getClient(w.clientId) || w._client, paid = paidOf(w), bal = balanceOf(w);
-  const billed = workEnd(w) || (w.invoicedAt || '').slice(0, 10) || todayISO();
+  const s = state.settings, c = getClient(w.clientId) || w._client, paid = paidOf(w), bal = balanceOf(w), adv = advanceOf(w);
+  const billed = billedOn(w);
   const sh = new Sheet({ studio: s.studioName, kind: 'Invoice', no: w.invoiceNo });
+  const split = modeSplit(w);
   await masthead(sh, {
     kind: 'INVOICE',
-    meta: [['Invoice No.', w.invoiceNo || '—'], ['Billing date', fmtDate(billed)], ['Payment mode', w.paymentMode || '—']],
-    stamp: bal ? { text: 'PARTIAL / BALANCE DUE', color: C.amber, soft: C.amberSoft } : { text: 'PAID IN FULL', color: C.emerald, soft: C.emeraldSoft },
+    meta: [['Invoice No.', w.invoiceNo || '—'], ['Billing date', fmtDate(billed)], ['Paid via', [...new Set((w.payments || []).map(p => p.mode))].join(' + ') || '—']],
+    stamp: bal ? { text: 'BALANCE DUE', color: C.amber, soft: C.amberSoft } : { text: 'PAID IN FULL', color: C.emerald, soft: C.emeraldSoft },
   });
   cards(sh,
     { title: 'Billed to', lines: clientLines(c) },
     { title: 'Session summary', lines: [{ k: 'Category', v: workTitle(w) }, { k: 'Work date', v: dateText(w) }, { k: 'Actual time taken', v: fmtMins(w.actualMins) || '—' }] });
   equipment(sh, w);
 
-  // financial table
-  const ctx = sh.ctx;
+  // service line
+  let ctx = sh.ctx;
   const desc = wrap(ctx, w.description || 'Custom tattoo work', W - 2 * M - 150, { size: 8.6 });
   const rowH = 14 + desc.length * 11.5 + 12;
-  sh.ensure(24 + rowH + 120);
+  ctx = sh.ensure(24 + rowH + 120);
   hline(ctx, M, W - M, sh.y + 8, C.ink, 0.9);
   txt(ctx, 'DESCRIPTION OF TATTOO WORK', M, sh.y + 3, { size: 6.8, weight: 700, color: C.muted, ls: 1 });
   txt(ctx, 'AMOUNT', W - M, sh.y + 3, { size: 6.8, weight: 700, color: C.muted, ls: 1, align: 'right' });
-  let y = sh.y + 25;
+  const y = sh.y + 25;
   txt(ctx, `${workTitle(w)} — custom tattoo session`, M, y, { size: 9.2, weight: 600 });
   txt(ctx, money(w.charge), W - M, y, { size: 9.5, weight: 600, align: 'right' });
   desc.forEach((t, j) => txt(ctx, t, M, y + 14 + j * 11.5, { size: 8.6, color: C.ink2 }));
@@ -347,34 +412,50 @@ export async function renderInvoice(w) {
   hline(ctx, M, W - M, sh.y);
   sh.y += 16;
 
-  // payment details (left) + summary (right)
-  const sumW = 236, sx = W - M - sumW, pw = sx - M - 16;
-  const pay = [['Payment mode', w.paymentMode || '—']];
+  // payment details (left) + itemised summary (right)
+  const sumW = 252, sx = W - M - sumW, pw = sx - M - 16;
+  const rows = [['Total service charge', money(w.charge), '']];
+  if (+w.discount > 0) rows.push(['Discount', '− ' + money(w.discount), '']);
+  if (adv > 0) rows.push(['Advance paid', '− ' + money(adv), (w.payments || []).filter(p => p.type === 'advance').map(p => `${p.mode} · ${fmtDate(p.date)}`).join(', ')]);
+  for (const p of finalPayments(w)) rows.push([`Payment · ${p.mode}`, (p.type === 'refund' ? '+ ' : '− ') + money(p.amount), fmtDate(p.date)]);
+  const pay = [];
+  if (split) pay.push(['Payment split', split]);
+  pay.push(['Total paid', money(paid)]);
   if (s.upiId) pay.push(['Studio UPI ID', s.upiId]);
+  const dueText = bal ? wrap(ctx, `Please pay the balance of ${money(bal)}${w.balanceDueDate ? ` by ${fmtDate(w.balanceDueDate)}` : ''}${s.upiId ? ' to the UPI ID above' : ''}.`, pw - 24, { size: 7.8, weight: 600 }) : [];
   const extra = s.paymentNote ? wrap(ctx, s.paymentNote, pw - 24, { size: 8 }) : [];
-  const ph = 30 + pay.length * 14 + extra.length * 10.5 + (bal && s.upiId ? 14 : 0) + 6;
-  const sumH = 22 + 2 * 18 + 48;
-  sh.ensure(Math.max(ph, sumH) + 16);
+  const splitLines = split ? wrap(ctx, split, pw - 24 - 70, { size: 8.6, weight: 600 }) : [];
+  const ph = 30 + (pay.length + Math.max(0, splitLines.length - 1)) * 14 + dueText.length * 11 + extra.length * 10.5 + 10;
+  const rowsH = rows.reduce((a, r) => a + (r[2] ? 25 : 18), 0);
+  const sumH = 12 + rowsH + 6 + 48 + (bal && w.balanceDueDate ? 16 : 0);
+  ctx = sh.ensure(Math.max(ph, sumH) + 16);
   box(ctx, M, sh.y, pw, ph, { stroke: C.line, r: 9 });
   label(ctx, 'Payment details', M + 12, sh.y + 16);
   let py = sh.y + 32;
-  for (const [k, v] of pay) { txt(ctx, k, M + 12, py, { size: 8, color: C.muted }); txt(ctx, v, M + pw - 12, py, { size: 8.6, weight: 600, align: 'right' }); py += 14; }
-  if (bal && s.upiId) { txt(ctx, `Please pay the balance of ${money(bal)} to the UPI ID above.`, M + 12, py, { size: 7.8, color: C.amber, weight: 600 }); py += 14; }
+  for (const [k, v] of pay) {
+    txt(ctx, k, M + 12, py, { size: 8, color: C.muted });
+    const lines = k === 'Payment split' ? splitLines : [v];
+    lines.forEach((t, j) => txt(ctx, t, M + pw - 12, py + j * 14, { size: 8.6, weight: 600, align: 'right' }));
+    py += lines.length * 14;
+  }
+  dueText.forEach(t => { txt(ctx, t, M + 12, py + 2, { size: 7.8, weight: 600, color: C.amber }); py += 11; });
+  if (dueText.length) py += 4;
   extra.forEach((t, j) => txt(ctx, t, M + 12, py + j * 10.5, { size: 8, color: C.ink2 }));
 
   let sy = sh.y + 12;
-  for (const [k, v] of [['Total service charge', money(w.charge)], ['Amount paid', money(paid)]]) {
+  for (const [k, v, sub] of rows) {
     txt(ctx, k, sx + 4, sy + 6, { size: 8.6, color: C.ink2 }); txt(ctx, v, W - M - 4, sy + 6, { size: 9.2, weight: 600, align: 'right' });
-    sy += 18; hline(ctx, sx, W - M, sy - 4);
+    if (sub) txt(ctx, sub, sx + 4, sy + 17, { size: 7.2, color: C.muted });
+    sy += sub ? 25 : 18; hline(ctx, sx, W - M, sy - 4);
   }
   sy += 6;
   box(ctx, sx, sy, sumW, 44, { fill: bal ? C.ink : C.emerald, r: 9 });
   txt(ctx, 'BALANCE DUE', sx + 14, sy + 27, { size: 7.4, weight: 700, color: bal ? '#F3D9C4' : '#D1FAE5', ls: 1.4 });
   txt(ctx, money(bal), W - M - 14, sy + 30, { size: 19, weight: 700, color: '#fff', align: 'right' });
-  sh.y += Math.max(ph, sumH) + 20;
+  if (bal && w.balanceDueDate) txt(ctx, `Promised by ${fmtDate(w.balanceDueDate)}`, W - M - 4, sy + 58, { size: 8, weight: 600, color: C.amber, align: 'right' });
+  sh.y += Math.max(ph, sumH) + 14;
 
   noteBox(sh, 'Tattoo aftercare guide', s.aftercareText, { extra: w.note ? `Artist's note: ${w.note}` : '' });
-
   closing(sh, s.invoiceClosingTitle, s.invoiceClosingNote, { signatory: `${s.ownerName ? s.ownerName + ', ' : ''}${s.studioName}` });
   pageFooters(sh, w);
   return sh.pages;
@@ -388,10 +469,13 @@ function fontsReady() {
   return Promise.race([fontsLoaded, new Promise(r => setTimeout(r, 2500))]);
 }
 
+export const DOC_TITLE = { estimate: 'Estimate', booking: 'Booking', invoice: 'Invoice' };
+const DOC_NO = { estimate: 'estimateNo', booking: 'bookingNo', invoice: 'invoiceNo' };
+/** kind: 'estimate' | 'booking' | 'invoice' */
 export async function buildPdf(w, kind) {
-  const pages = kind === 'invoice' ? await renderInvoice(w) : await renderEstimate(w);
-  const s = state.settings, no = kind === 'invoice' ? w.invoiceNo : w.estimateNo;
-  const name = `${no || (kind === 'invoice' ? 'Invoice' : 'Estimate')}_${clientName(getClient(w.clientId) || w._client).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'client'}.pdf`;
-  const blob = await pagesToPdf(pages, { title: `${s.studioName} ${kind === 'invoice' ? 'Invoice' : 'Estimate'} ${no || ''}`.trim(), author: s.studioName });
+  const pages = kind === 'invoice' ? await renderInvoice(w) : kind === 'booking' ? await renderBooking(w) : await renderEstimate(w);
+  const s = state.settings, no = w[DOC_NO[kind]], title = kind === 'booking' && advanceOf(w) > 0 ? 'Advance-Receipt' : DOC_TITLE[kind];
+  const name = `${no || title}_${clientName(getClient(w.clientId) || w._client).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'client'}.pdf`;
+  const blob = await pagesToPdf(pages, { title: `${s.studioName} ${title.replace('-', ' ')} ${no || ''}`.trim(), author: s.studioName });
   return { pages, blob, name };
 }
