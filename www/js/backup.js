@@ -7,7 +7,7 @@ import { state, loadAll, saveSetting, DEVICE_ONLY_SETTINGS } from './store.js';
 import { downloadFile } from './ui.js';
 
 const APP_ID = 'tattoo-studio-erp';
-const FORMAT = 2; // 2 = INKHOUSE (artists, inventory, stock movements, follow-ups)
+const FORMAT = 3; // 3 = solo-artist model (expenses store added); formats 1 and 2 still restore
 
 export async function createBackup() {
   const counts = {};

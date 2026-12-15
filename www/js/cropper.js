@@ -1,5 +1,6 @@
 // Built-in image cropper. cropImage(file) -> Promise<{ full, thumb } | null>
 // full: JPEG data URL (max 1400px), thumb: JPEG data URL (max 200px).
+// The crop is square by default, with a live preview of the final square tile.
 import { modal, $, $$ } from './ui.js';
 
 const FULL_MAX = 1400, THUMB_MAX = 200;
@@ -22,7 +23,7 @@ export function resizeToDataURL(source, sx, sy, sw, sh, max, quality = 0.85) {
   return c.toDataURL('image/jpeg', quality);
 }
 
-export async function cropImage(file) {
+export async function cropImage(file, { square = true } = {}) {
   let src = document.createElement('canvas');
   {
     const img = await loadImage(await readFile(file));
@@ -39,26 +40,29 @@ export async function cropImage(file) {
       wide: true,
       body: `
         <div class="crop-tools">
-          <div class="seg" role="group" aria-label="Aspect ratio">
+          ${square ? '<span class="small muted">Square crop · 1:1</span>' : `<div class="seg" role="group" aria-label="Aspect ratio">
             <button type="button" class="seg-btn active" data-ratio="0">Free</button>
             <button type="button" class="seg-btn" data-ratio="1">1:1</button>
             <button type="button" class="seg-btn" data-ratio="0.8">4:5</button>
-            <button type="button" class="seg-btn" data-ratio="1.333">4:3</button>
-          </div>
+          </div>`}
           <button type="button" class="btn btn-sm" data-rotate>⟳ Rotate</button>
         </div>
-        <div class="crop-stage"><canvas></canvas>
-          <div class="crop-box"><span class="h nw" data-h="nw"></span><span class="h ne" data-h="ne"></span><span class="h sw" data-h="sw"></span><span class="h se" data-h="se"></span></div>
+        <div class="crop-wrap">
+          <div class="crop-main"><div class="crop-stage"><canvas></canvas>
+            <div class="crop-box"><span class="h nw" data-h="nw"></span><span class="h ne" data-h="ne"></span><span class="h sw" data-h="sw"></span><span class="h se" data-h="se"></span></div>
+          </div></div>
+          <div class="crop-preview"><canvas width="120" height="120" data-preview></canvas><span class="small muted">Preview</span></div>
         </div>
         <p class="hint">Drag the box to move it, drag the corners to resize.</p>`,
       footer: `<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-apply>Crop &amp; use</button>`,
       onClose: () => { if (!done) resolve(null); },
     });
     const stage = $('.crop-stage', m.el), canvas = $('canvas', stage), boxEl = $('.crop-box', stage);
-    let scale = 1, ratio = 0, box = { x: 0, y: 0, w: 0, h: 0 }, dw = 0, dh = 0;
+    const prev = $('[data-preview]', m.el);
+    let scale = 1, ratio = square ? 1 : 0, box = { x: 0, y: 0, w: 0, h: 0 }, dw = 0, dh = 0;
 
     function layout() {
-      const maxW = stage.parentElement.clientWidth, maxH = Math.min(window.innerHeight * 0.55, 520);
+      const maxW = $('.crop-main', m.el).clientWidth, maxH = Math.min(window.innerHeight * 0.55, 520);
       scale = Math.min(maxW / src.width, maxH / src.height, 1);
       dw = Math.round(src.width * scale); dh = Math.round(src.height * scale);
       canvas.width = dw; canvas.height = dh; canvas.style.width = dw + 'px'; canvas.style.height = dh + 'px';
@@ -74,6 +78,10 @@ export async function cropImage(file) {
     }
     function paint() {
       Object.assign(boxEl.style, { left: box.x + 'px', top: box.y + 'px', width: box.w + 'px', height: box.h + 'px' });
+      const pc = prev.getContext('2d'), k = Math.min(prev.width / box.w, prev.height / box.h);
+      pc.fillStyle = '#fff'; pc.fillRect(0, 0, prev.width, prev.height);
+      const w = box.w * k, h = box.h * k;
+      pc.drawImage(src, box.x / scale, box.y / scale, box.w / scale, box.h / scale, (prev.width - w) / 2, (prev.height - h) / 2, w, h);
     }
 
     let drag = null;

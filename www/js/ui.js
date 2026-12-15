@@ -167,11 +167,9 @@ export const initials = name => String(name || '?').trim().split(/\s+/).slice(0,
 export function avatar(name, colour = '', size = 32) {
   return `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.36)}px;${colour ? `background:${esc(colour)};color:#fff;border-color:transparent` : ''}">${esc(initials(name))}</span>`;
 }
-const STATUS_CLASS = {
-  'Consultation': 'st-consult', 'Design Pending': 'st-design', 'Scheduled': 'st-sched', 'In Progress': 'st-progress',
-  'Completed': 'st-done', 'Cancelled': 'st-cancel',
-};
-export const statusPill = s => `<span class="pill ${STATUS_CLASS[s] || ''}"><i></i>${esc(s || '—')}</span>`;
+const STATUS_CLASS = { estimate: 'st-est', scheduled: 'st-sched', completed: 'st-done' };
+const STATUS_TEXT = { estimate: 'Estimate', scheduled: 'Scheduled', completed: 'Completed' };
+export const statusPill = s => `<span class="pill ${STATUS_CLASS[s] || ''}"><i></i>${esc(STATUS_TEXT[s] || s || '—')}</span>`;
 export const demoTag = r => r && r.demo ? '<span class="tag-demo" title="Demonstration record, not a real transaction">Demo</span>' : '';
 
 export function fmtTime(t) {
@@ -196,20 +194,11 @@ export function delta(cur, prev, label = '') {
   return `<span class="delta ${p > 0 ? 'up' : p < 0 ? 'down' : ''}">${icon(p >= 0 ? 'up' : 'downright', 12)}${Math.abs(p)}%</span>${label ? ` <span class="muted">${label}</span>` : ''}`;
 }
 
-/** Page header: serif title, subtitle and actions. Also updates the top bar breadcrumbs. */
-export function pageHead(title, { sub = '', actions = '', crumbs = null } = {}) {
-  setCrumbs(crumbs || [[title]]);
+/** Page header: serif title, subtitle and actions. Also sets the tab title. */
+export function pageHead(title, { sub = '', actions = '' } = {}) {
+  document.title = `${title} · ${state.settings.studioName || 'INKHOUSE'}`;
   return `<header class="page-head"><div><h1>${esc(title)}</h1>${sub ? `<p class="page-sub">${sub}</p>` : ''}</div>
     ${actions ? `<div class="actions">${actions}</div>` : ''}</header>`;
-}
-export function setCrumbs(crumbs) {
-  const el = document.getElementById('crumbs');
-  if (el) {
-    el.innerHTML = [['INKHOUSE', '#/home'], ...crumbs].map(([label, href], i, all) => i === all.length - 1
-      ? `<span class="crumb-cur" aria-current="page">${esc(label)}</span>`
-      : `<a href="${href}">${esc(label)}</a><span class="crumb-sep">${icon('right', 12)}</span>`).join('');
-  }
-  document.title = `${crumbs.at(-1)[0]} · INKHOUSE`;
 }
 export const emptyState = (title, text = '', action = '') =>
   `<div class="empty"><div class="empty-ic">${icon('sparkles', 18)}</div><b>${esc(title)}</b>${text ? `<p>${text}</p>` : ''}${action}</div>`;

@@ -1,8 +1,8 @@
 // IndexedDB storage layer — all data stays on this device.
 const DB_NAME = 'tattoo-studio-erp';
-const DB_VERSION = 2;
-// needles / colours are legacy (v1) stores: their records move into "inventory" on load.
-export const STORES = ['clients', 'works', 'images', 'artists', 'inventory', 'stockTx', 'followups', 'needles', 'colours', 'settings'];
+const DB_VERSION = 3;
+// needles, colours, artists, stockTx and followups are legacy stores, kept so older data and backups still load.
+export const STORES = ['clients', 'works', 'images', 'inventory', 'expenses', 'settings', 'artists', 'stockTx', 'followups', 'needles', 'colours'];
 
 let dbPromise = null;
 

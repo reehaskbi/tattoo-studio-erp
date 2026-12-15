@@ -85,7 +85,7 @@ export function lockNow() {
     $('[data-forgot]', el).onclick = async () => {
       const ok = await confirmDialog('The PIN cannot be recovered. The only way in is to ERASE ALL DATA on this device and then restore your latest backup file. Erase everything now?', { okText: 'Erase all data' });
       if (!ok) return;
-      const sure = await confirmDialog('This permanently deletes every client, work, image, artist and inventory item on this device. Continue?', { okText: 'Yes, erase' });
+      const sure = await confirmDialog('This permanently deletes every client, work, image, needle, colour and expense on this device. Continue?', { okText: 'Yes, erase' });
       if (!sure) return;
       for (const s of STORES) await db.clear(s);
       location.hash = '#/settings'; location.reload();

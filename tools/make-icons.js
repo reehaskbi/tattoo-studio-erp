@@ -6,8 +6,8 @@ const zlib = require('zlib');
 const OUT = path.join(__dirname, '..', 'www', 'icons');
 fs.mkdirSync(OUT, { recursive: true });
 
-// INKHOUSE palette: graphite background, copper ink drop, ivory needle line
-const BG = [23, 25, 29], COPPER = [183, 121, 93], IVORY = [233, 227, 218];
+// INKHOUSE palette: charcoal background, copper ink drop, ivory needle line
+const BG = [28, 25, 23], COPPER = [180, 123, 86], IVORY = [250, 248, 245];
 
 function crcTable() { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; }
 const CRC = crcTable();
