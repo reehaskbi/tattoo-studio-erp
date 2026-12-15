@@ -1,5 +1,5 @@
 import { state, saveSetting, hasDemo, removeDemo, loadAll } from '../store.js';
-import { esc, $, $$, toast, confirmDialog, alertDialog, fmtDate, modal, setFieldError, pageHead } from '../ui.js';
+import { esc, $, $$, toast, confirmDialog, alertDialog, fmtDate, modal, setFieldError, pageHead, brandMark } from '../ui.js';
 import { createBackup, inspectBackup, restoreBackup } from '../backup.js';
 import { installPrompt, promptInstall, refreshShell } from '../app.js';
 import { hasPin, setPin, removePin, checkPin } from '../lock.js';
@@ -23,6 +23,18 @@ export async function renderSettings(root) {
         <form class="stack" novalidate data-settings>
           <section class="card settings-section" id="st-studio"><div class="card-head"><div><h2>Studio profile</h2><div class="sub">Shown in the app, on estimates and on invoices.</div></div></div>
             <div class="form">
+              <div class="field"><span class="lbl">Studio logo</span>
+                <div class="logo-pick">
+                  <div class="logo-prev" data-logo-prev>${brandMark(72)}</div>
+                  <div class="logo-acts">
+                    <div class="form-actions left">
+                      <label class="btn btn-sm">${icon('upload', 15)} ${s.logo ? 'Change logo' : 'Upload logo'}<input type="file" accept="image/png,image/jpeg" hidden data-logo-file></label>
+                      <button type="button" class="btn btn-sm btn-danger-ghost" data-logo-rm ${s.logo ? '' : 'disabled title="No logo uploaded yet"'}>${icon('trash', 15)} Remove logo</button>
+                    </div>
+                    <span class="hint-text">PNG or JPEG. A square image works best; PNG keeps a transparent background. Shown in the app, on estimates, invoices and the lock screen.</span>
+                  </div>
+                </div>
+              </div>
               <div class="grid-2">
                 <div class="field"><label for="s-name">Studio name</label><input id="s-name" name="studioName" value="${esc(s.studioName)}"></div>
                 <div class="field"><label for="s-owner">Your name</label><input id="s-owner" name="ownerName" value="${esc(s.ownerName)}"></div>
@@ -103,6 +115,22 @@ export async function renderSettings(root) {
   };
 
 
+  $('[data-logo-file]', root).onchange = async e => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    if (!['image/png', 'image/jpeg'].includes(file.type)) return alertDialog('Unsupported file', 'Choose a PNG or JPEG image.');
+    if (file.size > 10 * 1048576) return alertDialog('File too large', 'Choose an image under 10 MB.');
+    try {
+      await saveSetting('logo', await logoDataURL(file));
+      toast('Logo saved'); refreshShell(); renderSettings(root);
+    } catch { alertDialog('Could not read the image', 'Try another PNG or JPEG file.'); }
+  };
+  $('[data-logo-rm]', root).onclick = async () => {
+    if (!s.logo) return;
+    if (!(await confirmDialog('Remove the studio logo? The default INKHOUSE mark will be shown instead. You can upload a logo again at any time.', { okText: 'Remove logo', title: 'Remove logo' }))) return;
+    await saveSetting('logo', null); toast('Logo removed'); refreshShell(); renderSettings(root);
+  };
+
   $('[data-lockmin]', root).onchange = async e => { await saveSetting('lockMinutes', +e.target.value); toast('Saved'); renderSettings(root); };
   $('[data-setpin]', root).onclick = () => pinDialog(() => renderSettings(root));
   const rm = $('[data-rmpin]', root);
@@ -162,6 +190,27 @@ export async function renderSettings(root) {
     const el = $('#storageInfo', root);
     if (el) el.textContent = `Storage used: ${(est.usage / 1048576).toFixed(1)} MB · Protected from automatic clean-up: ${persisted ? 'yes' : 'no'}`;
   }
+}
+
+/** Scale the logo down to at most 512px. PNG stays PNG (transparency kept); JPEG stays JPEG. */
+function logoDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 512 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const ctx = c.getContext('2d');
+      const png = file.type === 'image/png';
+      if (!png) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(png ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.9));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
+    img.src = url;
+  });
 }
 
 /** Set / change / remove the PIN. Changing or removing needs the current PIN. */

@@ -654,3 +654,11 @@ body.is-locked .shell, body.is-locked .bottom-nav { visibility: hidden; }
   body.print-invoice .doc { border: 0; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- Studio logo ---------- */
+.brand-logo { display: block; object-fit: contain; border-radius: 8px; background: var(--card); }
+.logo-pick { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.logo-prev { width: 88px; height: 88px; border-radius: 14px; border: 1px dashed var(--line-2); background: var(--bg); display: grid; place-items: center; flex: none; }
+.logo-acts { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 200px; }
+.doc-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.lock-box .brand-logo { border-radius: 14px; }

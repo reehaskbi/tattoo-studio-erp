@@ -4,7 +4,7 @@ import {
   state, getClient, clientName, getItem, paidOf, balanceOf, workTitle, workEnd, workDays, fmtHours, fmtMins,
   issueInvoice, normalizeMobile, todayISO,
 } from './store.js';
-import { modal, esc, $, money, fmtDate, fmtTime, toast } from './ui.js';
+import { modal, esc, $, money, fmtDate, fmtTime, toast, brandMark } from './ui.js';
 import { icon } from './icons.js';
 
 export function waLink(mobile, text) {
@@ -73,7 +73,7 @@ export function openEstimate(w, { onDone } = {}) {
     title: 'Estimate',
     subtitle: `Ready to send to ${esc(clientName(c))}`,
     body: `<div class="doc">
-        <div class="doc-head"><div><div class="doc-brand">${esc(s.studioName)}</div><div class="small muted">Tattoo estimate</div></div>
+        <div class="doc-head"><div class="doc-id">${s.logo ? brandMark(48) : ''}<div><div class="doc-brand">${esc(s.studioName)}</div><div class="small muted">Tattoo estimate</div></div></div>
           <span class="pill ${w.status === 'scheduled' ? 'st-sched' : 'st-est'}"><i></i>${w.status === 'scheduled' ? 'Scheduled' : 'Estimate'}</span></div>
         ${row('Client', esc(clientName(c)))}
         ${row('Design', esc(workTitle(w)) + (w.description ? `<span class="inv-sub">${esc(w.description)}</span>` : ''))}
@@ -101,8 +101,8 @@ export async function openInvoice(work, { onDone } = {}) {
     title: 'Invoice',
     subtitle: `${esc(w.invoiceNo)} · revenue synced to the dashboard`,
     body: `<div class="doc invoice" data-invoice>
-        <div class="doc-head"><div><div class="doc-brand">${esc(s.studioName)}</div>
-          <div class="small muted">${[s.studioAddress, s.studioPhone].filter(Boolean).map(esc).join(' · ') || 'Tattoo studio'}</div></div>
+        <div class="doc-head"><div class="doc-id">${s.logo ? brandMark(48) : ''}<div><div class="doc-brand">${esc(s.studioName)}</div>
+          <div class="small muted">${[s.studioAddress, s.studioPhone].filter(Boolean).map(esc).join(' · ') || 'Tattoo studio'}</div></div></div>
           <div class="doc-no"><b>${esc(w.invoiceNo)}</b><span class="small muted">${fmtDate(workEnd(w) || todayISO())}</span></div></div>
         <div class="doc-bill"><span class="small muted">Billed to</span><b>${esc(clientName(c))}</b>
           <span class="small muted">${[c?.mobile, c?.location].filter(Boolean).map(esc).join(' · ')}</span></div>

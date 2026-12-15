@@ -2,8 +2,7 @@
 // Note: this keeps casual users out of the app; it does not encrypt the stored data.
 import { state, saveSetting } from './store.js';
 import { db, STORES } from './db.js';
-import { $, $$, confirmDialog } from './ui.js';
-import { logoMark } from './icons.js';
+import { $, $$, confirmDialog, brandMark, esc } from './ui.js';
 
 let locked = false;
 let hiddenAt = null;
@@ -43,8 +42,8 @@ export function lockNow() {
     el.className = 'lock';
     el.innerHTML = `
       <div class="lock-box">
-        ${logoMark(64)}
-        <h2>${state.settings.studioName}</h2>
+        ${brandMark(64)}
+        <h2>${esc(state.settings.studioName)}</h2>
         <p class="muted">Enter your PIN</p>
         <div class="pin-dots" aria-hidden="true"></div>
         <input class="pin-input" type="password" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="PIN">

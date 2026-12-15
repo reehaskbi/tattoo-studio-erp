@@ -1,8 +1,8 @@
 // App shell: router, sidebar / bottom nav, header search, notifications, PWA install.
 import { loadAll, state, clientName, getClient, workTitle, lowNeedles, lowColours, upcomingBookings, hasDemo, todayISO } from './store.js';
 import { requestPersistence } from './db.js';
-import { $, $$, esc, fmtDay, fmtTime } from './ui.js';
-import { icon, logoMark } from './icons.js';
+import { $, $$, esc, fmtDay, fmtTime, brandMark } from './ui.js';
+import { icon } from './icons.js';
 import { renderDashboard } from './pages/dashboard.js';
 import { renderClients } from './pages/clients.js';
 import { renderWorks, renderWorkForm } from './pages/works.js';
@@ -50,6 +50,7 @@ function route(keepScroll = false) {
 export function refreshShell() {
   const s = state.settings;
   $$('[data-studio]').forEach(el => { el.textContent = s.studioName; });
+  $$('[data-logo]').forEach(el => { el.innerHTML = brandMark(32); });
   const low = lowNeedles().length + lowColours().length;
   $$('[data-count="low"]').forEach(el => { el.textContent = low; el.hidden = !low; });
   const list = notifications();
@@ -79,7 +80,6 @@ function closeMenus(except) {
 }
 
 function wireShell() {
-  $$('[data-logo]').forEach(el => { el.innerHTML = logoMark(32); });
   $$('[data-ic]').forEach(a => a.insertAdjacentHTML('afterbegin', icon(a.dataset.ic, 20)));
   $('[data-ic-search]').outerHTML = icon('search', 17);
   $('#notifBtn').onclick = e => {

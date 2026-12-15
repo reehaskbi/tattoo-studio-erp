@@ -1,9 +1,14 @@
 // UI helpers: escaping, formatting, toasts, modals/drawers, page headers.
 import { state } from './store.js';
-import { icon } from './icons.js';
+import { icon, logoMark } from './icons.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+/** The studio's own logo (Settings → Studio profile) or the default INKHOUSE mark. */
+export const brandMark = (size = 32) => state.settings.logo
+  ? `<img class="brand-logo" src="${state.settings.logo}" width="${size}" height="${size}" alt="">`
+  : logoMark(size);
 
 export function esc(v) {
   return String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
