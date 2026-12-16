@@ -1,9 +1,8 @@
 // Studio Profile: logo, identity, address, contact, payment details and the text printed on PDFs.
-import { state, saveSetting, todayISO, addDaysISO, coloursList, needlesList } from '../store.js';
-import { esc, $, $$, toast, confirmDialog, alertDialog, pageHead, brandMark, setFieldError } from '../ui.js';
+import { state, saveSetting } from '../store.js';
+import { esc, $, toast, confirmDialog, alertDialog, pageHead, brandMark, setFieldError } from '../ui.js';
 import { icon } from '../icons.js';
 import { refreshShell } from '../app.js';
-import { openDocument } from '../whatsapp.js';
 
 const FIELDS = ['studioName', 'tagline', 'ownerName', 'addrStreet', 'addrCity', 'addrDistrict', 'addrState', 'addrPin',
   'studioPhone', 'waCountryCode', 'instagram', 'upiId', 'paymentNote', 'estimateValidDays', 'estimateTerms', 'aftercareText',
@@ -17,8 +16,7 @@ export function renderStudio(root) {
     `<div class="field"><label for="sp-${name}">${labelText}</label><input id="sp-${name}" name="${name}" type="${type}" value="${esc(value ?? '')}" placeholder="${esc(ph)}" ${attrs}>${hint ? `<span class="hint-text">${hint}</span>` : ''}</div>`;
 
   root.innerHTML = `
-    ${pageHead('Studio Profile', { sub: 'Your studio identity. It is printed on every estimate and invoice PDF.',
-      actions: `<button class="btn" data-sample="estimate">${icon('eye', 16)} Sample estimate</button><button class="btn" data-sample="booking">${icon('calendar', 16)} Sample booking</button><button class="btn" data-sample="invoice">${icon('receipt', 16)} Sample invoice</button>` })}
+    ${pageHead('Studio Profile', { sub: 'Your studio identity. It is printed on every estimate and invoice PDF.' })}
     <form class="stack" novalidate data-studio-form>
       <section class="card">
         <div class="card-head"><div><h2>Logo & name</h2><div class="sub">Shown in the app, at the top of PDFs and on the lock screen.</div></div></div>
@@ -126,29 +124,6 @@ export function renderStudio(root) {
     await saveSetting('logo', null); toast('Default logo restored'); refreshShell(); renderStudio(root);
   };
 
-  $$('[data-sample]', root).forEach(b => b.onclick = () => openDocument(sampleWork(b.dataset.sample), b.dataset.sample, { sample: true }));
-}
-
-/** A made-up work for checking the PDF layout; it is never saved. */
-function sampleWork(kind) {
-  const t = todayISO(), inv = kind === 'invoice', est = kind === 'estimate';
-  const day = inv ? addDaysISO(t, -1) : addDaysISO(t, 6);
-  return {
-    id: null, clientId: null, _client: { firstName: 'Ananya', lastName: 'Menon', mobile: '9000000000', location: 'Kochi' },
-    status: inv ? 'completed' : est ? 'estimate' : 'scheduled', category: 'Colour Tattoo',
-    description: 'Neo-traditional rose with filigree and dotwork shading — outer right forearm, about 15 × 10 cm',
-    startDate: est ? '' : day, endDate: est ? '' : day, startTime: est ? '' : '11:00', endTime: est ? '' : '15:00',
-    estHours: 4, actualMins: 255, estCharge: 12000, charge: 12500, discount: inv ? 500 : 0,
-    payments: est ? [] : [
-      { date: addDaysISO(t, -8), amount: 3000, mode: 'UPI', type: 'advance' },
-      ...(inv ? [{ date: day, amount: 4000, mode: 'UPI', type: 'payment' }, { date: day, amount: 3000, mode: 'CASH', type: 'payment' }] : []),
-    ],
-    balanceDueDate: inv ? addDaysISO(t, 10) : '',
-    reschedules: [],
-    needles: needlesList().slice(0, 2).map(n => n.id), colours: coloursList().slice(0, 3).map(c => c.id),
-    note: inv ? 'Touch-up included free within 45 days.' : '',
-    estimateNo: 'EST-0000', estimateDate: t, bookingNo: 'BKG-0000', bookingDate: t, invoiceNo: 'INV-0000',
-  };
 }
 
 /** Scale the logo down to at most 512px. PNG stays PNG (transparency kept); JPEG stays JPEG. */

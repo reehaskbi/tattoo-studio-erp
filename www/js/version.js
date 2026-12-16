@@ -1,9 +1,18 @@
 // App version and release notes (shown in Settings → About & release notes).
 // When releasing: bump APP_VERSION, add an entry at the top of RELEASES, and bump VERSION in sw.js.
 
-export const APP_VERSION = '2.8.2';
+export const APP_VERSION = '2.8.3';
 
 export const RELEASES = [
+  {
+    version: '2.8.3',
+    date: '2026-12-16',
+    title: 'Cleaner Studio Profile',
+    notes: [
+      'The Sample estimate, Sample booking and Sample invoice buttons are gone from Studio Profile.',
+      'The Logo & name card now starts right under the page title, on phones and computers.',
+    ],
+  },
   {
     version: '2.8.2',
     date: '2026-12-16',
