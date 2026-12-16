@@ -4,7 +4,7 @@ import {
   state, getClient, clientName, getWork, saveWork, deleteWork, getImage, paidOf, advanceOf, finalPayments, balanceOf, amountOf,
   workTitle, workEnd, workDays, needlesList, coloursList, stockState, daysBetween, todayISO, addDaysISO, thumbOf, isOverdue,
   rescheduleWork, master, slotEnd, STATUSES, STATUS_LONG, PAYMENT_MODES, normalizeMode, cancelWork, restoreWork, cancelBadge, CANCEL_BY,
-  payStage, voidPayment,
+  payStage, voidPayment, editPayment, netChargeOf,
 } from '../store.js';
 import {
   $, $$, esc, money, fmtDay, fmtDate, fmtTime, pageHead, iconBtn, emptyState, confirmDialog, toast, statusPill, seg, setFieldError,
@@ -284,7 +284,7 @@ export async function renderWorkForm(root, id) {
           </div>
           ${locked ? `<div class="resched-cta"><span class="small muted">Moving the appointment? Reschedule counts the change${(v.reschedules || []).length ? ` (next: ${(v.reschedules || []).length + 1}x)` : ''} and keeps the old slot in history.</span><button type="button" class="btn btn-sm btn-primary" data-resched-form>${icon('repeat', 15)} Reschedule…</button></div>` : ''}
           <div class="adv-box splits" data-field="advAmount">
-            <div class="splits-head"><b>Advance payments</b><span class="small muted">Optional. Book with or without an advance.</span></div>
+            <div class="splits-head"><b>Advance payments</b><span class="small muted">Optional. Tap a saved entry to view, edit or delete it.</span></div>
             <div data-locked="adv"></div>
             <div data-drafts="adv"></div>
             <button type="button" class="btn btn-sm" data-add-adv>${icon('plus', 15)} Add Advance</button>
@@ -310,7 +310,7 @@ export async function renderWorkForm(root, id) {
             <div class="field bill-row"><label for="f-disc">Discount (₹)</label><input id="f-disc" type="number" inputmode="numeric" min="0" name="discount" value="${+v.discount || ''}" placeholder="0"></div>
             <div class="bill-row adv" data-adv-line><span>Advance paid</span><b data-adv-out></b></div>
             <div class="splits">
-              <div class="splits-head"><b>Payments</b><span class="small muted">Split across modes if needed · saved entries are locked</span></div>
+              <div class="splits-head"><b>Payments</b><span class="small muted">Split across modes if needed · tap a saved entry to view, edit or delete it</span></div>
               <div data-locked="pay"></div>
               <div data-drafts="pay"></div>
               <button type="button" class="btn btn-sm" data-add-pay>${icon('plus', 15)} Add Payment</button>
@@ -403,10 +403,10 @@ export async function renderWorkForm(root, id) {
   const stageWork = () => getWork(existing?.id) || v;
   const lockedRow = p => {
     const signed = (p.type === 'refund' ? -1 : 1) * (+p.amount || 0);
-    return `<button type="button" class="pay-locked" data-pid="${esc(p.id)}" title="Saved payment · locked. Tap for options.">
-      <span class="pl-ic">${icon('lock', 14)}</span>
-      <span class="pl-main"><b>${signed < 0 ? '− ' : ''}${money(Math.abs(signed))}</b><span>${esc(payStage(p, stageWork()))} · ${esc(p.mode)} · ${fmtDate(p.date)}</span></span>
-      <span class="pl-tag">Locked</span>
+    return `<button type="button" class="pay-row" data-pid="${esc(p.id)}" title="Open payment entry" aria-haspopup="dialog">
+      <span class="pl-ic" aria-hidden="true">₹</span>
+      <span class="pl-main"><b>${signed < 0 ? '− ' : ''}${money(Math.abs(signed))}</b><span>${esc(p.mode)} · ${fmtDate(p.date)} · ${esc(payStage(p, stageWork()))}</span></span>
+      ${icon('right', 16)}
     </button>`;
   };
   const paintPayments = () => {
@@ -418,14 +418,14 @@ export async function renderWorkForm(root, id) {
         <select aria-label="Payment mode" data-k="mode">${PAYMENT_MODES.map(m => `<option ${p.mode === m ? 'selected' : ''}>${m}</option>`).join('')}</select>
         <input type="date" aria-label="Payment date" data-k="date" value="${esc(p.date || todayISO())}">
         ${iconBtn('x', 'Remove this new entry', `data-rm-draft="${k}:${i}"`, 'danger')}
-      </div>`).join('') + (drafts.length ? `<p class="hint-text draft-hint">${icon('lock', 12)} New entr${drafts.length > 1 ? 'ies lock' : 'y locks'} when you save.</p>` : '')
+      </div>`).join('') + (drafts.length ? `<p class="hint-text draft-hint">New entr${drafts.length > 1 ? 'ies are' : 'y is'} recorded when you save the work.</p>` : '')
         + (!list.length && !drafts.length ? `<p class="small muted splits-empty">${k === 'adv' ? 'No advance recorded.' : 'No payments recorded on this bill yet.'}</p>` : '');
       const vlist = voided.filter(p => (p.type === 'advance') === (k === 'adv'));
-      $(`[data-voided="${k}"]`, root).innerHTML = vlist.length ? `<details class="voided"><summary>${vlist.length} voided entr${vlist.length > 1 ? 'ies' : 'y'}</summary>${vlist.map(p =>
-        `<div class="voided-row"><s>${money(p.amount)}</s><span>${esc(p.stage || payStage(p, stageWork()))} · ${esc(normalizeMode(p.mode))} · ${fmtDate(p.date)}</span><span class="small muted">Voided ${fmtDate((p.voidedAt || '').slice(0, 10))}${p.reason ? ` · ${esc(p.reason)}` : ''}</span></div>`).join('')}</details>` : '';
+      $(`[data-voided="${k}"]`, root).innerHTML = vlist.length ? `<details class="voided"><summary>${vlist.length} deleted entr${vlist.length > 1 ? 'ies' : 'y'}</summary>${vlist.map(p =>
+        `<div class="voided-row"><s>${money(p.amount)}</s><span>${esc(p.stage || payStage(p, stageWork()))} · ${esc(normalizeMode(p.mode))} · ${fmtDate(p.date)}</span><span class="small muted">Deleted ${fmtDate((p.voidedAt || '').slice(0, 10))}${p.reason && p.reason !== DELETED ? ` · ${esc(p.reason)}` : ''}</span></div>`).join('')}</details>` : '';
     }
     $$('[data-rm-draft]', root).forEach(b => b.onclick = () => { const [k, i] = b.dataset.rmDraft.split(':'); DRAFTS[k].splice(+i, 1); paintPayments(); recalc(); });
-    $$('[data-pid]', root).forEach(b => b.onclick = () => openPaymentLock(saved.find(p => p.id === b.dataset.pid)));
+    $$('[data-pid]', root).forEach(b => b.onclick = () => openPaymentEntry(saved.find(p => p.id === b.dataset.pid)));
   };
   const onDraft = e => { const r = e.target.closest('[data-list]'); if (r && e.target.dataset.k) DRAFTS[r.dataset.list][+r.dataset.i][e.target.dataset.k] = e.target.value; };
   for (const k of ['adv', 'pay']) { const h = $(`[data-drafts="${k}"]`, root); h.addEventListener('input', onDraft); h.addEventListener('change', onDraft); }
@@ -439,42 +439,68 @@ export async function renderWorkForm(root, id) {
   $('[data-add-pay]', root).onclick = () => addDraft('pay');
   $('[data-add-adv]', root).onclick = () => addDraft('adv');
 
-  /** Protected pop-up for a locked payment: details, and a guarded void. */
-  const openPaymentLock = p => {
+  /**
+   * "Payment Entry" pop-up for a saved payment: details, then Edit or Delete.
+   * Both are applied only after a second confirmation, and recalculate the balance due.
+   */
+  const DELETED = 'Deleted from Payment Entry';
+  const reload = rec => {
+    saved = (rec.payments || []).map(x => ({ ...x, mode: normalizeMode(x.mode) }));
+    voided = [...(rec.voidedPayments || [])];
+    paintPayments(); recalc();
+  };
+  const openPaymentEntry = p => {
     if (!p || !existing) return;
     const stg = payStage(p, stageWork()), signed = (p.type === 'refund' ? -1 : 1) * (+p.amount || 0);
     const m = modal({
-      title: 'Locked payment entry',
+      title: 'Payment Entry',
       subtitle: `${esc(workTitle(stageWork()))} · ${esc(clientName(getClient(stageWork().clientId)))}`,
-      body: `<div class="pay-detail">
+      body: `<div class="pay-detail" data-view>
           <div><span>Amount</span><b>${signed < 0 ? '− ' : ''}${money(Math.abs(signed))}</b></div>
-          <div><span>Mode</span><b>${esc(p.mode)}</b></div>
+          <div><span>Payment Mode</span><b>${esc(p.mode)}</b></div>
           <div><span>Date</span><b>${fmtDate(p.date)}</b></div>
           <div><span>Stage</span><b>${esc(stg)}</b></div>
         </div>
-        <p class="small muted">${icon('lock', 13)} Saved payments can't be edited. To take more money, add a new entry with <b>${p.type === 'advance' ? 'Add Advance' : 'Add Payment'}</b>.</p>
-        <details class="void-zone" data-void>
-          <summary>${icon('alert', 15)} Remove / void this entry…</summary>
-          <form class="form" data-f novalidate>
-            <p class="small">Only for a payment recorded by mistake. It is removed from collections and Reports, the balance due is recalculated, and the entry is kept in this work's voided list.</p>
-            <div class="field"><label for="v-why">Reason <em>*</em></label><input id="v-why" name="reason" maxlength="120" placeholder="Entered twice, wrong amount, wrong work…" autocomplete="off"></div>
-            <label class="check"><input type="checkbox" name="sure"> <span>I understand ${money(Math.abs(signed))} will be removed from this work.</span></label>
-          </form>
-        </details>`,
-      footer: `<button class="btn" data-close>Close</button><button class="btn btn-danger" data-void-ok disabled>${icon('trash', 15)} Remove / Void Payment Entry</button>`,
+        <form class="form pay-edit" data-f novalidate hidden>
+          <div class="grid-2">
+            <div class="field"><label for="pe-a">Amount (₹)</label><input id="pe-a" type="number" inputmode="numeric" min="1" name="amount" value="${+p.amount || ''}"></div>
+            <div class="field"><label for="pe-d">Date</label><input id="pe-d" type="date" name="date" value="${esc(p.date)}"></div>
+          </div>
+          <div class="field"><label>Payment Mode</label><div class="pills" role="radiogroup" aria-label="Payment mode">${PAYMENT_MODES.map(mo =>
+            `<label class="pill-radio"><input type="radio" name="mode" value="${esc(mo)}" ${mo === p.mode ? 'checked' : ''}><span>${esc(mo)}</span></label>`).join('')}</div></div>
+          <p class="small muted">Stage: <b>${esc(stg)}</b></p>
+        </form>`,
+      footer: `<span data-acts-view class="foot-acts"><button class="btn btn-ghost danger" data-del>${icon('trash', 15)} Delete</button><button class="btn btn-primary" data-edit>${icon('edit', 15)} Edit</button></span>
+        <span data-acts-edit class="foot-acts" hidden><button class="btn" data-cancel-edit>Cancel</button><button class="btn btn-primary" data-save-edit>${icon('check', 15)} Save Changes</button></span>`,
     });
-    const f = $('[data-f]', m.el), ok = $('[data-void-ok]', m.el);
-    const check = () => { ok.disabled = !(f.elements.reason.value.trim().length >= 3 && f.elements.sure.checked && $('[data-void]', m.el).open); };
-    f.addEventListener('input', check); f.addEventListener('change', check); $('[data-void]', m.el).addEventListener('toggle', check);
-    f.onsubmit = e => e.preventDefault();
-    ok.onclick = async () => {
-      check(); if (ok.disabled) return;
-      ok.disabled = true;
-      const rec = await voidPayment(existing.id, p.id, f.elements.reason.value);
-      saved = (rec.payments || []).map(x => ({ ...x, mode: normalizeMode(x.mode) }));
-      voided = [...(rec.voidedPayments || [])];
-      m.close(); paintPayments(); recalc();
-      toast(`Payment of ${money(Math.abs(signed))} voided · balance recalculated`);
+    const f = $('[data-f]', m.el), view = $('[data-view]', m.el);
+    const editing = on => { view.hidden = on; f.hidden = !on; $('[data-acts-view]', m.el).hidden = on; $('[data-acts-edit]', m.el).hidden = !on; if (on) f.elements.amount.focus(); };
+    $('[data-edit]', m.el).onclick = () => editing(true);
+    $('[data-cancel-edit]', m.el).onclick = () => editing(false);
+    f.onsubmit = e => { e.preventDefault(); $('[data-save-edit]', m.el).click(); };
+
+    $('[data-save-edit]', m.el).onclick = async () => {
+      const amount = Math.round(+f.elements.amount.value || 0), date = f.elements.date.value, mode = f.querySelector('[name=mode]:checked')?.value || p.mode;
+      let err = amount > 0 ? '' : 'Enter an amount above zero';
+      // a bill payment must not take the work past its bill
+      if (!err && p.type !== 'advance' && stageWork().status === 'completed') {
+        const over = -(billNow().bal + (+p.amount || 0) - amount);
+        if (over > 0) err = `That is ${money(over)} more than the bill`;
+      }
+      setFieldError(f, 'amount', err);
+      setFieldError(f, 'date', date ? '' : 'Choose the date');
+      if (err || !date) return;
+      if (amount === +p.amount && mode === p.mode && date === p.date) { editing(false); return; }
+      if (!(await confirmDialog('You are modifying a recorded payment entry. Do you want to save these changes?', { title: 'Save changes?', okText: 'OK / Confirm', danger: false }))) return;
+      const rec = await editPayment(existing.id, p.id, { amount, mode, date });
+      m.close(); reload(rec);
+      toast('Payment entry updated · balance recalculated');
+    };
+    $('[data-del]', m.el).onclick = async () => {
+      if (!(await confirmDialog('Are you sure you want to delete this payment entry?', { title: 'Delete payment entry?', okText: 'OK / Confirm' }))) return;
+      const rec = await voidPayment(existing.id, p.id, DELETED);
+      m.close(); reload(rec);
+      toast(`Payment of ${money(Math.abs(signed))} deleted · balance recalculated`);
     };
   };
 

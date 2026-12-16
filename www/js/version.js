@@ -1,9 +1,21 @@
 // App version and release notes (shown in Settings → About & release notes).
 // When releasing: bump APP_VERSION, add an entry at the top of RELEASES, and bump VERSION in sw.js.
 
-export const APP_VERSION = '2.2.1';
+export const APP_VERSION = '2.2.2';
 
 export const RELEASES = [
+  {
+    version: '2.2.2',
+    date: '2026-12-16',
+    title: 'Cleaner saved payments with Edit & Delete',
+    notes: [
+      'Saved advances and payments show a ₹ badge with the amount, mode, date and stage. There are no inline edit or delete buttons on the row.',
+      'Tapping a saved payment opens Payment Entry with its full details and two buttons: Edit and Delete.',
+      'Edit lets you change the amount, mode or date. Save Changes asks you to confirm before anything changes.',
+      'Delete asks "Are you sure you want to delete this payment entry?" first. Either way the balance due is recalculated.',
+      'Edits and deletions are kept quietly on the work for reference. Deleted entries are listed under the payments.',
+    ],
+  },
   {
     version: '2.2.1',
     date: '2026-12-16',

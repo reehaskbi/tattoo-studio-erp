@@ -371,6 +371,22 @@ export async function voidPayment(workId, paymentId, reason) {
   });
 }
 
+/**
+ * Change a saved payment's amount, mode or date (after the owner confirms). The previous values are
+ * kept in work.paymentEdits so the change can be traced later.
+ */
+export async function editPayment(workId, paymentId, { amount, mode, date }) {
+  const w = getWork(workId);
+  const p = (w?.payments || []).find(x => x.id === paymentId);
+  if (!p) return w;
+  const after = { amount: Math.round(+amount || 0), mode: normalizeMode(mode), date: date || p.date };
+  return saveWork({
+    ...w,
+    payments: w.payments.map(x => x.id === paymentId ? { ...x, ...after } : x),
+    paymentEdits: [...(w.paymentEdits || []), { id: p.id, type: p.type, before: { amount: p.amount, mode: p.mode, date: p.date }, after, at: now() }],
+  });
+}
+
 /** Record a payment against a work's balance (Reports → Record payment). */
 export async function addPayment(id, { amount, mode, date }) {
   const w = getWork(id);
