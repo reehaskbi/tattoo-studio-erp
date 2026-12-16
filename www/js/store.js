@@ -1,7 +1,7 @@
 // Data model + in-memory cache over IndexedDB. Everything stays on this device.
 // Solo-artist model: clients, works (Estimate → Scheduled → Completed) with advance and
 // split payments, needles & colours (inventory), studio expenses, and editable master lists.
-import { db, uid } from './db.js';
+import { db, uid, STORES } from './db.js';
 
 export const state = { clients: [], works: [], inventory: [], expenses: [], settings: {} };
 
@@ -101,6 +101,14 @@ export const todayISO = () => isoOf(new Date());
 export const isoOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const addDaysISO = (iso, n) => { const [y, m, d] = iso.split('-').map(Number); return isoOf(new Date(y, m - 1, d + n)); };
 export const daysBetween = (a, b) => { const p = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); }; return Math.round((p(b) - p(a)) / 86400000); };
+
+/** Erase every record on this device. The app-lock PIN is kept so the device stays protected. */
+export async function eraseAllData() {
+  const keep = ['pinHash', 'pinSalt', 'pinLength'].map(key => ({ key, value: state.settings[key] })).filter(x => x.value != null);
+  for (const s of STORES) await db.clear(s);
+  if (keep.length) await db.bulkPut('settings', keep);
+  await loadAll();
+}
 
 export async function loadAll() {
   const [clients, works, inventory, expenses, settings] = await Promise.all(

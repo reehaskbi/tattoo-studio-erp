@@ -1,9 +1,18 @@
 // App version and release notes (shown in Settings → About & release notes).
 // When releasing: bump APP_VERSION, add an entry at the top of RELEASES, and bump VERSION in sw.js.
 
-export const APP_VERSION = '2.8.0';
+export const APP_VERSION = '2.8.1';
 
 export const RELEASES = [
+  {
+    version: '2.8.1',
+    date: '2026-12-16',
+    title: 'Erase all data',
+    notes: [
+      'Settings → Backup & restore has a new Erase all data button, next to Restore from backup.',
+      'It deletes every client, work, payment, image, needle, colour, expense and setting on this device after you type ERASE to confirm. The app-lock PIN is kept.',
+    ],
+  },
   {
     version: '2.8.0',
     date: '2026-12-16',

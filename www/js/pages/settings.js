@@ -1,4 +1,4 @@
-import { state, saveSetting, master, addMasterValue, removeMasterValue, LOCKED_MASTERS } from '../store.js';
+import { state, eraseAllData, saveSetting, master, addMasterValue, removeMasterValue, LOCKED_MASTERS } from '../store.js';
 import { esc, $, $$, toast, confirmDialog, alertDialog, fmtDate, modal, setFieldError, pageHead, brandMark } from '../ui.js';
 import { createBackup, inspectBackup, restoreBackup } from '../backup.js';
 import { installPrompt, promptInstall, refreshShell, themePref, setTheme } from '../app.js';
@@ -69,6 +69,7 @@ export async function renderSettings(root) {
           <div class="form-actions left">
             <button class="btn btn-primary" data-backup>${icon('download', 15)} Create backup file</button>
             <label class="btn">${icon('upload', 15)} Restore from backup…<input type="file" accept=".tsbak,.json,application/octet-stream" hidden data-restore></label>
+            <button class="btn btn-danger-ghost" data-erase>${icon('trash', 15)} Erase all data</button>
           </div>
           <div id="storageInfo" class="small muted" style="margin-top:10px"></div></section>
 
@@ -139,6 +140,24 @@ export async function renderSettings(root) {
     } catch (err) { alertDialog('Restore failed', err.message); }
   };
 
+
+  $('[data-erase]', root).onclick = () => {
+    const m = modal({
+      title: 'Erase all data',
+      body: `<p>This permanently deletes every client, work, payment, image, needle, colour, expense and setting on this device. It cannot be undone. Create a backup first if you may need any of it.</p>
+        <p class="small muted">${state.clients.length} clients · ${state.works.length} works · ${state.inventory.length} needles & colours · ${state.expenses.length} expenses will be deleted. The app-lock PIN is kept.</p>
+        <div class="field"><label for="erase-word">Type <b>ERASE</b> to confirm</label><input id="erase-word" data-erase-word autocomplete="off" autocapitalize="characters" spellcheck="false"></div>`,
+      footer: `<button class="btn" data-close>Cancel</button><button class="btn btn-danger" data-erase-ok disabled>Erase everything</button>`,
+    });
+    const word = $('[data-erase-word]', m.el), ok = $('[data-erase-ok]', m.el);
+    word.oninput = () => { ok.disabled = word.value.trim().toUpperCase() !== 'ERASE'; };
+    word.focus();
+    ok.onclick = async () => {
+      ok.disabled = true; ok.textContent = 'Erasing…';
+      try { await eraseAllData(); m.close(); toast('All data erased'); renderSettings(root); refreshShell(); }
+      catch (err) { m.close(); alertDialog('Erase failed', err.message); }
+    };
+  };
 
   const inst = $('[data-install]', root);
   if (inst) inst.onclick = async () => { await promptInstall(); $('#installCard', root).hidden = true; };
