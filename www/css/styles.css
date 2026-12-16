@@ -1212,3 +1212,23 @@ body.is-locked .shell, body.is-locked .bottom-nav { visibility: hidden; }
 .est-total .affix > input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]) { height: 52px; font-size: 19px; font-weight: 700; border-color: var(--accent); background: var(--accent-soft); padding-left: 32px; font-variant-numeric: tabular-nums; }
 .est-total .affix-pre { font-size: 18px; font-weight: 700; color: var(--accent-d); }
 .est-total.is-custom .affix > input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]) { border-style: dashed; }
+
+/* ---- v2.6.0 · Estimated needles / colours: full-width multi-select stock pickers ---- */
+.ms-box { position: relative; width: 100%; min-width: 0; }
+.ms-field { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 48px; padding: 6px 8px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--card); cursor: text; transition: border-color .15s, box-shadow .15s; }
+.ms-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.ms-field .ms-input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]) { flex: 1 1 120px; min-width: 120px; width: auto; height: 34px; border: 0; padding: 0 4px; background: none; box-shadow: none; font-size: 15px; }
+.ms-field .ms-input:focus { box-shadow: none; }
+.ms-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 32px; padding: 0 4px 0 10px; border-radius: 99px; background: var(--accent-soft); color: var(--ink); font-size: 13.5px; font-weight: 600; }
+.ms-chip > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ms-chip .sw, .ms-opt .sw { flex: none; width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15); }
+.ms-chip button { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; color: var(--ink-2); cursor: pointer; }
+.ms-chip button:hover { background: var(--card); color: var(--red); }
+.ms-dd { max-height: 260px; }
+.ms-opt > span:not(.ms-code) { flex: 1; }
+.ms-opt b { font-weight: 600; font-size: 14px; }
+.ms-opt > .ms-code { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--soft); color: var(--accent-d); flex: none; }
+.ms-stock { flex: none; font-style: normal; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--ok-soft); color: var(--ok); white-space: nowrap; }
+.ms-stock.q-low { background: var(--amber-soft); color: var(--amber-t); }
+.ms-stock.q-out { background: var(--red-soft); color: var(--red); }
+.ms-empty { padding: 10px; }

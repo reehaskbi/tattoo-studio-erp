@@ -62,12 +62,12 @@ function needleRow(it) {
 function colourCard(it) {
   return `<div class="inv-card ${stockState(it) !== 'ok' ? 'is-low' : ''}">
     <div class="inv-top"><span class="swatch" style="background:${esc(it.hex || '#333')}"></span>${qtyBadge(it)}</div>
-    <b class="cname">${esc(it.name)}</b>${stPill(it)}
+    <b class="cname">${esc(it.name)}</b>${it.code ? `<span class="small muted mono">${esc(it.code)}</span>` : ''}${stPill(it)}
     <div class="inv-acts"><button class="btn btn-sm" data-stock="${it.id}">Stock</button>${acts(it)}</div>
   </div>`;
 }
 function colourRow(it) {
-  return `<tr><td><span class="cell-sw"><span class="swatch sm" style="background:${esc(it.hex || '#333')}"></span><b>${esc(it.name)}</b></span></td><td class="muted mono">${esc((it.hex || '').toUpperCase())}</td>
+  return `<tr><td><span class="cell-sw"><span class="swatch sm" style="background:${esc(it.hex || '#333')}"></span><b>${esc(it.name)}</b>${it.code ? ` <span class="small muted mono">${esc(it.code)}</span>` : ''}</span></td><td class="muted mono">${esc((it.hex || '').toUpperCase())}</td>
     <td>${qtyBadge(it)} <span class="small muted">bottle${+it.quantity === 1 ? '' : 's'}</span></td><td>${stPill(it)}</td>
     <td class="t-right nowrap"><button class="btn btn-sm" data-stock="${it.id}">Update Stock</button> ${acts(it)}</td></tr>`;
 }
@@ -143,6 +143,7 @@ function colourForm(it, done) {
     title: it ? 'Edit colour' : 'Add colour',
     body: `<form class="form" data-f novalidate>
       <div class="field"><label for="k-name">Colour name <em>*</em></label><input id="k-name" name="name" value="${esc(v.name)}" placeholder="e.g. Deep Red, Sky Blue, Triple Black" autocomplete="off"><span class="hint-text" data-match>Type a colour name and the picker follows. Pick a colour and the name is suggested.</span></div>
+      <div class="field"><label for="k-code">Colour code</label><input id="k-code" name="code" value="${esc(v.code || '')}" placeholder="e.g. DR-01 (optional)" maxlength="12" autocomplete="off" spellcheck="false"><span class="hint-text">Search works by name or code; chips show “Name (Code)”.</span></div>
       <div class="field"><label for="k-hex">Colour</label>
         <div class="picker"><input id="k-hex" type="color" name="hex" value="${esc(v.hex || '#333333')}"><span class="swatch lg" data-sw></span>
           <div><b class="mono" data-hex></b><input type="text" class="hex-in" data-hex-in maxlength="7" aria-label="Hex code" value="${esc((v.hex || '').toUpperCase())}"></div></div></div>
@@ -178,7 +179,7 @@ function colourForm(it, done) {
     const dup = coloursList().find(c => c.name.toLowerCase() === name.toLowerCase() && c.id !== it?.id);
     setFieldError(f, 'name', !name ? 'Enter a colour name' : dup ? `${dup.name} already exists` : '');
     if (!name || dup) return;
-    await saveItem({ ...(it || {}), category: 'Ink', name, hex: el('hex').value, quantity: Math.max(0, Math.round(+el('quantity').value || 0)), minStock: el('minStock').value === '' ? '' : +el('minStock').value });
+    await saveItem({ ...(it || {}), category: 'Ink', name, code: el('code').value.trim().toUpperCase(), hex: el('hex').value, quantity: Math.max(0, Math.round(+el('quantity').value || 0)), minStock: el('minStock').value === '' ? '' : +el('minStock').value });
     toast(it ? 'Colour updated' : `${name} added`); m.close(); done();
   };
   $('[data-ok]', m.el).onclick = ok;

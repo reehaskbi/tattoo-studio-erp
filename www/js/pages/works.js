@@ -184,6 +184,20 @@ const chipsHTML = (list, sel, kind) => list.length ? list.map(it => kind === 'n'
   : `<button type="button" class="chip ${sel.includes(it.id) ? 'on' : ''}" data-id="${it.id}" aria-pressed="${sel.includes(it.id)}"><i class="sw" style="background:${esc(it.hex || '#333')}"></i>${esc(it.name)}</button>`).join('')
   : `<span class="small muted">No ${kind === 'n' ? 'needles' : 'colours'} yet. Add them in <a href="#/accessories?tab=${kind === 'n' ? 'needles' : 'colours'}">Accessories</a>.</span>`;
 
+/** Colour label for chips and search results: "Deep Red (DR-01)", or just the name when there is no code. */
+const colourLabel = it => it.code ? `${it.name} (${it.code})` : it.name;
+const stockText = it => { const q = +it.quantity || 0, st = stockState(it); return st === 'out' ? 'Out of stock' : `${q} in stock${st === 'low' ? ' · low' : ''}`; };
+const msChip = (it, kind) => `<span class="ms-chip" data-id="${it.id}">${kind === 'c' ? `<i class="sw" style="background:${esc(it.hex || '#333')}"></i>` : ''}<span>${esc(kind === 'c' ? colourLabel(it) : it.name)}</span><button type="button" aria-label="Remove ${esc(kind === 'c' ? colourLabel(it) : it.name)}" data-ms-rm>${icon('x', 12)}</button></span>`;
+/** Full-width multi-select box: chips wrap inside, a search input at the end, matches from Stock / Accessories below. */
+const msBox = (kind, attr, sel, placeholder) => {
+  const list = kind === 'n' ? needlesList() : coloursList();
+  const chosen = sel.map(id => list.find(i => i.id === id)).filter(Boolean);
+  return `<div class="ms-box" ${attr} data-kind="${kind}">
+    <div class="ms-field">${chosen.map(it => msChip(it, kind)).join('')}<input class="ms-input" type="text" autocomplete="off" spellcheck="false" placeholder="${placeholder}" aria-autocomplete="list" aria-expanded="false" role="combobox"></div>
+    <div class="ac-list ms-dd" role="listbox" hidden></div>
+  </div>`;
+};
+
 const imgBox = (kind, th, label) => `
   <div class="img-pick" data-img="${kind}">
     <div class="img-square" data-drop>${th ? `<img src="${th}" alt="">` : `<span>${icon('image', 26)}<br>${label}</span>`}</div>
@@ -258,23 +272,23 @@ export async function renderWorkForm(root, id) {
             <div class="field"><label for="f-est">Estimated duration (hrs)</label><input id="f-est" type="number" inputmode="decimal" min="0" step="0.5" name="estHours" value="${esc(v.estHours)}" placeholder="e.g. 3"></div>
           </div>
           <div class="field"><label for="f-desc">Description & placement</label><textarea id="f-desc" name="description" rows="3" placeholder="Design details, size and placement…">${esc(v.description)}</textarea></div>
-          <div class="field"><label>Reference image</label>${imgBox('ref', thumbs.ref, 'Client’s reference design')}</div>
-          <div class="field"><label>Estimated needles</label><div class="chips" data-est-needles>${chipsHTML(needlesList(), v.estNeedles || [], 'n')}</div></div>
-          <div class="field"><label>Estimated colours</label><div class="chips" data-est-colours>${chipsHTML(coloursList(), v.estColours || [], 'c')}</div></div>
+          <div class="field"><label>Estimated needles</label>${msBox('n', 'data-est-needles', v.estNeedles || [], 'Add needle code e.g. 08, 1003RL…')}</div>
+          <div class="field"><label>Estimated colours</label>${msBox('c', 'data-est-colours', v.estColours || [], 'Add colour name or code…')}</div>
           <div class="price-block">
             <div class="grid-2">
               <div class="field"><label for="f-area">Tattoo area</label><div class="affix"><input id="f-area" type="number" inputmode="decimal" min="0" step="0.5" name="area" value="${esc(v.area)}" placeholder="e.g. 12"><span class="affix-suf">${esc(areaUnit)}</span></div></div>
               <div class="field"><label for="f-arate">Rate per area (₹)</label><div class="affix has-pre"><span class="affix-pre">₹</span><input id="f-arate" type="number" inputmode="numeric" min="0" name="areaRate" value="${esc(v.areaRate)}" placeholder="per ${esc(areaUnit)}"></div></div>
             </div>
             <div class="grid-2">
-              <div class="field"><label for="f-actual">Actual price (₹)</label><div class="affix has-pre"><span class="affix-pre">₹</span><input id="f-actual" type="text" name="actualPrice" readonly tabindex="-1" placeholder="Area × rate"><span class="affix-suf">Auto</span></div></div>
-              <div class="field"><label for="f-disc">Discount / Offer</label><div class="affix has-toggle"><input id="f-disc" type="number" inputmode="decimal" min="0" name="estDiscount" value="${esc(v.estDiscount)}" placeholder="Optional">
+              <div class="field"><label for="f-actual">Actual price (₹)</label><div class="affix has-pre"><span class="affix-pre">₹</span><input id="f-actual" type="text" name="actualPrice" readonly tabindex="-1" placeholder="—"><span class="affix-suf">Auto</span></div></div>
+              <div class="field"><label for="f-disc">Discount / Offer</label><div class="affix has-toggle"><input id="f-disc" type="number" inputmode="decimal" min="0" name="estDiscount" value="${esc(v.estDiscount)}" placeholder="0">
                 <input type="hidden" name="estDiscountType" value="${(v.estDiscountType || 'pct') === 'flat' ? 'flat' : 'pct'}">
                 <span class="unit-toggle" role="group" aria-label="Discount type">${[['pct', '%'], ['flat', '₹']].map(([k, t]) => `<button type="button" data-dt="${k}" aria-pressed="${(v.estDiscountType || 'pct') === k}">${t}</button>`).join('')}</span></div></div>
             </div>
             <div class="field est-total"><label for="f-echarge">Estimated charge (₹)</label><div class="affix has-pre"><span class="affix-pre">₹</span><input id="f-echarge" type="number" inputmode="numeric" min="0" name="estCharge" value="${esc(v.estCharge)}" placeholder="0"></div>
               <p class="area-hint small muted" data-area-hint hidden></p></div>
           </div>
+          <div class="field"><label>Reference image</label>${imgBox('ref', thumbs.ref, 'Client’s reference design')}</div>
         </div>
       </details>
 
@@ -383,6 +397,7 @@ export async function renderWorkForm(root, id) {
   showChosen();
 
   wireCustomCategory(el('category'), 'tattooCategories', 'tattoo category');
+  $$('.ms-box', root).forEach(wireStockPicker);
 
   // Area × rate → Estimated charge, live. Typing a charge by hand keeps it (a flat quote or round figure);
   // "Use calculated" switches back. Area and rate are saved either way.
@@ -431,7 +446,7 @@ export async function renderWorkForm(root, id) {
       if (!el('charge').value && +el('estCharge').value) el('charge').value = el('estCharge').value;
       for (const k of ['needles', 'colours']) {
         if ($$(`[data-fin-${k}] .chip.on`, root).length) continue;
-        const want = new Set($$(`[data-est-${k}] .chip.on`, root).map(c => c.dataset.id));
+        const want = new Set($$(`[data-est-${k}] .chip.on, [data-est-${k}] .ms-chip`, root).map(c => c.dataset.id));
         $$(`[data-fin-${k}] .chip`, root).forEach(c => { const on = want.has(c.dataset.id); c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
       }
       recalc();
@@ -620,7 +635,7 @@ export async function renderWorkForm(root, id) {
   }
 
   // ---- save ----
-  const chosenIds = sel => $$(`${sel} .chip.on`, root).map(c => c.dataset.id);
+  const chosenIds = sel => $$(`${sel} .chip.on, ${sel} .ms-chip`, root).map(c => c.dataset.id);
   const submit = async send => {
     const st = isCancelled ? (existing.cancel?.from || 'estimate') : stage(), idx = STATUSES.indexOf(st), b = billNow();
     let startDate = el('startDate').value;
@@ -672,4 +687,65 @@ export async function renderWorkForm(root, id) {
   };
   form.addEventListener('submit', e => { e.preventDefault(); submit(false); });
   $('[data-save-send]', root).onclick = () => submit(true);
+}
+
+/**
+ * Multi-select stock picker (Estimated needles / colours). Only items saved in Stock / Accessories can be
+ * chosen. Needles match by code prefix (08 → 0803RL, 0805RL); colours by name, code or hex.
+ */
+function wireStockPicker(box) {
+  const kind = box.dataset.kind, input = $('.ms-input', box), dd = $('.ms-dd', box), fieldEl = $('.ms-field', box);
+  let idx = -1, hits = [];
+  const list = () => kind === 'n' ? needlesList() : coloursList();
+  const chosen = () => new Set($$('.ms-chip', box).map(c => c.dataset.id));
+  const label = it => kind === 'c' ? colourLabel(it) : it.name;
+  const search = q => {
+    q = q.trim().toLowerCase();
+    const have = chosen(), pool = list().filter(it => !have.has(it.id));
+    if (!q) return pool.sort((a, b) => a.name.localeCompare(b.name));
+    const score = it => {
+      const n = it.name.toLowerCase(), c = (it.code || '').toLowerCase(), h = (it.hex || '').toLowerCase().replace('#', '');
+      if (n.startsWith(q) || (c && c.startsWith(q))) return 0;
+      if (kind === 'c' && (n.split(/\s+/).some(w => w.startsWith(q)) || n.includes(q) || (c && c.includes(q)) || h.startsWith(q.replace('#', '')))) return 1;
+      return kind === 'n' && n.includes(q) ? 2 : -1;
+    };
+    return pool.map(it => [score(it), it]).filter(([s]) => s >= 0).sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name)).map(([, it]) => it);
+  };
+  const paint = () => {
+    const q = input.value;
+    hits = search(q).slice(0, 40); idx = hits.length && q.trim() ? 0 : -1;
+    const what = kind === 'n' ? 'needle' : 'colour', tab = kind === 'n' ? 'needles' : 'colours';
+    dd.innerHTML = hits.length
+      ? hits.map((it, i) => `<button type="button" class="ac-item ms-opt ${i === idx ? 'active' : ''}" role="option" data-id="${it.id}">${kind === 'c' ? `<i class="sw" style="background:${esc(it.hex || '#333')}"></i>` : `<span class="ms-code">${icon('needle', 15)}</span>`}<span><b>${esc(label(it))}</b></span><em class="ms-stock q-${stockState(it)}">${esc(stockText(it))}</em></button>`).join('')
+      : `<div class="ms-empty small muted">${list().length ? (q.trim() ? `No ${what} matches “${esc(q.trim())}”.` : `All saved ${what}s are added.`) : `No ${what}s saved yet.`} <a href="#/accessories?tab=${tab}">Add in Accessories</a></div>`;
+    dd.hidden = false; input.setAttribute('aria-expanded', 'true');
+  };
+  const close = () => { dd.hidden = true; input.setAttribute('aria-expanded', 'false'); idx = -1; };
+  const changed = () => box.closest('form')?.dispatchEvent(new Event('input', { bubbles: true }));
+  const add = id => {
+    const it = list().find(i => i.id === id);
+    if (!it || chosen().has(id)) return;
+    input.insertAdjacentHTML('beforebegin', msChip(it, kind));
+    input.value = ''; paint(); input.focus(); changed();
+  };
+  input.addEventListener('focus', paint);
+  input.addEventListener('input', paint);
+  input.addEventListener('blur', () => setTimeout(close, 150));
+  input.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); if (dd.hidden) paint(); if (!hits.length) return;
+      idx = (idx + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length;
+      $$('.ms-opt', dd).forEach((b, i) => b.classList.toggle('active', i === idx)); $$('.ms-opt', dd)[idx]?.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter') {
+      e.preventDefault(); if (hits[idx]) add(hits[idx].id);
+    } else if (e.key === 'Backspace' && !input.value) {
+      const last = $$('.ms-chip', box).at(-1); if (last) { last.remove(); paint(); changed(); }
+    } else if (e.key === 'Escape') close();
+  });
+  dd.addEventListener('mousedown', e => { const b = e.target.closest('.ms-opt'); if (b) { e.preventDefault(); add(b.dataset.id); } });
+  box.addEventListener('click', e => {
+    const rm = e.target.closest('[data-ms-rm]');
+    if (rm) { rm.closest('.ms-chip').remove(); changed(); if (!dd.hidden) paint(); return; }
+    if (e.target === fieldEl) input.focus();
+  });
 }

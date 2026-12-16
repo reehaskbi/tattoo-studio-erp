@@ -1,9 +1,21 @@
 // App version and release notes (shown in Settings → About & release notes).
 // When releasing: bump APP_VERSION, add an entry at the top of RELEASES, and bump VERSION in sw.js.
 
-export const APP_VERSION = '2.5.0';
+export const APP_VERSION = '2.6.0';
 
 export const RELEASES = [
+  {
+    version: '2.6.0',
+    date: '2026-12-16',
+    title: 'Searchable needle & colour pickers on estimates',
+    notes: [
+      'Estimated needles and Estimated colours are now two full-width search boxes, one under the other, right below Description & placement.',
+      'Type a needle code prefix such as 08 to see matching needles from Stock with their stock count; low and out-of-stock items are highlighted.',
+      'Colours can be found by name, code or hex. Selected colours show as chips with the swatch and "Name (Code)". Only items saved in Accessories can be picked.',
+      'Colours in Accessories have a new optional Colour code (e.g. DR-01).',
+      'The pricing rows follow directly below; Reference image now sits at the end of the Enquiry / Estimate stage.',
+    ],
+  },
   {
     version: '2.5.0',
     date: '2026-12-16',

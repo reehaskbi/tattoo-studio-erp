@@ -207,7 +207,7 @@ function equipment(sh, w) {
   let ctx = sh.ctx;
   const needles = (w.needles || []).map(getItem).filter(Boolean), colours = (w.colours || []).map(getItem).filter(Boolean);
   if (!needles.length && !colours.length) return;
-  const chips = [...needles.map(n => ({ t: n.name })), ...colours.map(c => ({ t: c.name, hex: c.hex || '#999' }))];
+  const chips = [...needles.map(n => ({ t: n.name })), ...colours.map(c => ({ t: c.code ? `${c.name} (${c.code})` : c.name, hex: c.hex || '#999' }))];
   const maxX = W - M;
   // measure rows
   let x = M, rows = 1;
