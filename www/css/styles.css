@@ -1232,3 +1232,9 @@ body.is-locked .shell, body.is-locked .bottom-nav { visibility: hidden; }
 .ms-stock.q-low { background: var(--amber-soft); color: var(--amber-t); }
 .ms-stock.q-out { background: var(--red-soft); color: var(--red); }
 .ms-empty { padding: 10px; }
+
+/* ---- v2.7.0 · Sequential stage locking (Estimate → Scheduled → Completed) ---- */
+.flow-step.is-locked span { opacity: .45; cursor: not-allowed; border-style: dashed; background: var(--soft); }
+.flow-step.is-locked em { background: var(--line); color: var(--muted); }
+.flow-step.is-locked em .ic { width: 11px; height: 11px; }
+.flow-step.is-locked:active span { transform: none; }

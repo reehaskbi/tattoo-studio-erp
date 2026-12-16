@@ -210,7 +210,7 @@ export async function renderWorkForm(root, id) {
   if (id && !existing) { location.replace('#/works'); return; }
   const date = params.get('date') || '';
   const v = existing ? { ...existing } : {
-    clientId: params.get('client') || '', status: date ? 'scheduled' : 'estimate', category: '', description: '',
+    clientId: params.get('client') || '', status: 'estimate', category: '', description: '',
     startDate: date, endDate: date, startTime: '', endTime: '', estHours: '', estCharge: '', actualMins: '',
     area: '', areaRate: +state.settings.areaRate || '', areaUnit: state.settings.areaUnit || 'sq. in', estDiscount: '', estDiscountType: 'pct', estManual: false,
     estNeedles: [], estColours: [], needles: [], colours: [], charge: '', discount: 0, payments: [], balanceDueDate: '', note: '', reschedules: [],
@@ -220,6 +220,14 @@ export async function renderWorkForm(root, id) {
   if (isCancelled) v.status = existing.cancel?.from || 'estimate'; // show the stage it stopped at
   // Once a slot is booked, dates and times change only through Reschedule (counted + history kept).
   const locked = existing?.status === 'scheduled';
+  // Stages unlock in order: a new work can only be an estimate; a saved estimate unlocks Scheduled;
+  // a saved booking unlocks Completed. (Cancelled works keep the stage they stopped at.)
+  const savedIdx = existing ? STATUSES.indexOf(isCancelled ? (existing.cancel?.from || 'estimate') : existing.status) : -1;
+  const maxIdx = Math.max(0, savedIdx + 1);
+  const LOCK_MSG = {
+    scheduled: 'Save Enquiry / Estimate first to unlock Scheduled',
+    completed: savedIdx < 0 ? 'Save Enquiry / Estimate, then the Scheduled booking, to unlock Completed' : 'Save Scheduled booking first to unlock Completed',
+  };
   const ro = locked ? 'readonly aria-readonly="true" tabindex="-1"' : '';
   const lockIc = `<span class="lock-ic" title="Locked: use Reschedule">${icon('lock', 12)}</span>`;
   const finNeedles = wasDone ? (v.needles || []) : (v.needles?.length ? v.needles : v.estNeedles || []);
@@ -254,7 +262,7 @@ export async function renderWorkForm(root, id) {
         <div class="field">
           <label>Stage <span class="muted small">· the work is saved under the active stage</span></label>
           <div class="flow" role="radiogroup" aria-label="Workflow stage">${STATUSES.map((s, i) => `
-            <label class="flow-step ${s}"><input type="radio" name="status" value="${s}" ${v.status === s ? 'checked' : ''} ${isCancelled ? 'disabled' : ''}><span><em>${i + 1}</em>${STATUS_LONG[s]}</span></label>`).join('<span class="flow-arrow" aria-hidden="true">→</span>')}
+            <label class="flow-step ${s} ${i > maxIdx ? 'is-locked' : ''}" ${i > maxIdx ? `data-locked="${s}" title="${LOCK_MSG[s]}"` : ''}><input type="radio" name="status" value="${s}" ${v.status === s ? 'checked' : ''} ${isCancelled || i > maxIdx ? 'disabled' : ''} ${i > maxIdx ? 'aria-disabled="true"' : ''}><span><em>${i > maxIdx ? icon('lock', 11) : i + 1}</em>${STATUS_LONG[s]}</span></label>`).join('<span class="flow-arrow" aria-hidden="true">→</span>')}
           </div>
         </div>
       </section>
@@ -436,6 +444,7 @@ export async function renderWorkForm(root, id) {
     sh.disabled = isCancelled;
     if (!first) secs[idx].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
+  $$('[data-locked]', root).forEach(l => l.addEventListener('click', e => { e.preventDefault(); toast(LOCK_MSG[l.dataset.locked]); }));
   $$('[name=status]', form).forEach(r => r.addEventListener('change', () => {
     if (stage() === 'completed') { // carry the quote and planned materials into the final bill
       if (!el('charge').value && +el('estCharge').value) el('charge').value = el('estCharge').value;
@@ -633,6 +642,7 @@ export async function renderWorkForm(root, id) {
   const chosenIds = sel => $$(`${sel} .ms-chip`, root).map(c => c.dataset.id);
   const submit = async send => {
     const st = isCancelled ? (existing.cancel?.from || 'estimate') : stage(), idx = STATUSES.indexOf(st), b = billNow();
+    if (!isCancelled && idx > maxIdx) { toast(LOCK_MSG[st] || 'Save the earlier stage first', 'err'); return; }
     let startDate = el('startDate').value;
     if (st === 'completed' && !startDate) { startDate = todayISO(); el('startDate').value = startDate; el('endDate').value = startDate; }
     // saved entries are kept exactly as they are; new entries are added for the active stage

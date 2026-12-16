@@ -1,9 +1,19 @@
 // App version and release notes (shown in Settings → About & release notes).
 // When releasing: bump APP_VERSION, add an entry at the top of RELEASES, and bump VERSION in sw.js.
 
-export const APP_VERSION = '2.6.1';
+export const APP_VERSION = '2.7.0';
 
 export const RELEASES = [
+  {
+    version: '2.7.0',
+    date: '2026-12-16',
+    title: 'Stages unlock in order',
+    notes: [
+      'A new work starts as Enquiry / Estimate. Scheduled unlocks once the estimate is saved, and Completed unlocks once the booking is saved.',
+      'Locked stages show a lock icon and are greyed out. Tapping one explains what to save first.',
+      'A new work started from a calendar date now begins as an estimate, with that date kept as the preferred date.',
+    ],
+  },
   {
     version: '2.6.1',
     date: '2026-12-16',
