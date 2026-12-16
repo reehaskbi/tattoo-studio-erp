@@ -1,0 +1,54 @@
+// App version and release notes (shown in Settings → About & release notes).
+// When releasing: bump APP_VERSION, add an entry at the top of RELEASES, and bump VERSION in sw.js.
+
+export const APP_VERSION = '2.2.1';
+
+export const RELEASES = [
+  {
+    version: '2.2.1',
+    date: '2026-12-16',
+    title: 'UPI payment mode label',
+    notes: [
+      'The digital payment mode is now just UPI, which covers GPay, PhonePe, Paytm and every other UPI app. Payment modes: UPI, CASH and Account Transfer.',
+      'Reports shows UPI Total (₹), CASH Total (₹) and Account Transfer Total (₹). The transaction log filters, CSV export and every PDF (estimate, advance receipt, invoice and transaction log) say UPI.',
+      'Existing digital payments were converted to UPI automatically.',
+    ],
+  },
+  {
+    version: '2.2.0',
+    date: '2026-12-16',
+    title: 'Phone footer navigation & complete EMI removal',
+    notes: [
+      'Phone bottom bar, left to right: Home, Clients, Works, Studio and Settings. The Settings gear at the top right is gone, so the header stays clean.',
+      'The Studio tab opens a slide-up sheet with Expenses, Reports and Accessories. It is highlighted while you are on any of them, with alert counts for low stock and overdue balances.',
+      'Settings (the rightmost tab) holds Studio Profile, masters, backup & restore and the app version. It also stays highlighted on the Studio Profile page.',
+      'EMI is gone everywhere: no EMI total in Reports and no EMI option in payment lists, split payments, filters, CSV or PDF exports. Payment modes are UPI, CASH and Account Transfer.',
+      'The desktop and tablet layout is unchanged.',
+    ],
+  },
+  {
+    version: '2.1.0',
+    date: '2026-12-16',
+    title: 'Transaction log reporting & payment entry lock protection',
+    notes: [
+      'Reports → Transaction log has its own search: client, work or category, payment mode, stage (Advance, Final, Balance Collection) or amount.',
+      'Its own period too: Today, This Week, This Month, or any From / To dates. The count and total update as you filter.',
+      'Export Log CSV and Export Log PDF save only the filtered log. The PDF is a branded A4 report with the period, filters, the transactions and the grand total collected.',
+      'Saved payments (Stage 2 advances and Stage 3 payments) are locked and read-only. More money is taken by adding a new entry.',
+      'Tapping a locked payment shows its amount, mode, date and stage. A payment recorded by mistake can be voided there, with a reason and a confirmation. The balance is recalculated and the voided entry stays listed on the work.',
+    ],
+  },
+  {
+    version: '2.0.0',
+    date: '2026-12-16',
+    title: 'Freeform cropping, booking locks, cancellations & new payment modes',
+    notes: [
+      'Phone layout: five direct tabs and a Settings gear at the top right (replaced in v2.2.0).',
+      'Freeform image cropping with Freeform, 1:1, 4:5 and 16:9 presets. List tiles stay square; the full crop is kept and can be viewed full size.',
+      'Booked works lock their dates and time slot. Changes go through Reschedule, which counts each move and keeps the old slot.',
+      'Cancel work for estimates and bookings: cancelled by party (client) or by owner (studio), with a note. A cancelled booking frees its slot, and a cancelled work can be restored.',
+      'Reports: enquiry & conversion funnel (enquiries, pending, scheduled, cancelled by party / owner, completed, conversion %).',
+      'Payment modes standardised to UPI, CASH and Account Transfer. Older entries were converted automatically.',
+    ],
+  },
+];

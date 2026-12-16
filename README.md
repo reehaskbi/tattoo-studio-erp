@@ -45,16 +45,16 @@ Phones: bottom bar with Home, Clients, Works, Expenses and **More** (a drawer wi
 - **Works:** works-done counter; Latest 10 / All Works / Balance Due; status and category filters (custom categories included). Cards show the final photo (or the reference), status, `Rescheduled Nx`, `Due: ₹X (date)`, the amount, **Preview & Share PDF**, **Reschedule** (scheduled works), edit and delete.
   The form is a 3-stage stepper and the work is saved under the active stage. Earlier stages fold into a summary; later stages are hidden.
   1. **Enquiry / Estimate:** registered client, category (+ add custom), description & placement, reference image, estimated needles & colours, estimated hours, estimated charge.
-  2. **Scheduled:** start / end date, total days, slot start / end time, optional advance (amount, GPAY / CASH / EMI, date). **Reschedule** is a separate action: new date / time and an optional reason. It increments the counter and keeps the old dates in a history.
+  2. **Scheduled:** start / end date, total days, slot start / end time, optional advances (amount, UPI / CASH / Account Transfer, date). **Reschedule** is a separate action: new date / time and an optional reason. It increments the counter and keeps the old dates in a history.
   3. **Completed:** final photo (square crop), actual time, needles & colours used (pre-filled from the estimate), service charge, discount, advance paid (shown only if one was taken), split payments (`+ Add Payment`, each with amount, mode and date), live balance due, and a promised date while a balance remains. There is also an aftercare / session note.
 - **Accessories:** Needles and Colours tabs (2-column cards on phones, a table on desktop), low-stock badges, Update Stock. Needle codes are built from the configuration / gauge / count masters. The colour form syncs name and colour both ways: typing "Deep Red", "Sky Blue" or "Triple Black" sets the picker, and picking a colour suggests the closest name (`js/colors.js`).
 - **Expenses:** month navigator; totals for the month, electricity, rent and stock purchases. The form changes with the category:
   - Electricity: billing period and consumer no.
-  - Studio Rent: rent month and GPAY / CASH / Bank.
+  - Studio Rent: rent month and UPI / CASH / Account Transfer.
   - Consumables & Stock: Needle / Colour / General. A needle or colour can be picked or created inline, and its quantity is **added to Accessories stock** when the expense is saved. Editing or deleting the expense moves the stock back.
   - Maintenance, Other and custom categories: note and `+ Add Custom Field` key/value pairs.
   The ledger has category filters and a short detail line for each expense.
-- **Reports:** Today / This Week / This Month / This Year / Custom Range; total billed, total collected, GPAY / CASH / EMI totals, advances, total receivable; pending balances ledger (promised date, overdue flag, WhatsApp reminder, Record payment); transaction log (date, client, work, Advance / Final, mode, amount).
+- **Reports:** Today / This Week / This Month / This Year / Custom Range; total billed, total collected, UPI, CASH and Account Transfer totals, advances, total receivable; pending balances ledger (promised date, overdue flag, WhatsApp reminder, Record payment); transaction log (date, client, work, Advance / Final, mode, amount).
 - **Settings:** business rules, **Custom masters** (needle configurations, gauges, counts, tattoo categories, expense categories; the three expense categories with their own forms are locked), appearance, app lock, backup, demo data. **Studio Profile** holds the logo, address, contact, UPI and the text printed on PDFs.
 
 ## Behaviour notes
@@ -63,7 +63,7 @@ Phones: bottom bar with Home, Clients, Works, Expenses and **More** (a drawer wi
 - **PDFs** (A4, drawn on canvas by `js/docs.js` and packed by `js/pdf.js`, no libraries, offline):
   - **Estimate** `EST-0001` shows the quote.
   - **Booking** `BKG-0001` shows the slot, est. duration and est. charge. It becomes an **Advance Receipt** with an itemised advance section only when an advance was collected.
-  - **Invoice** `INV-0001` shows a PAID IN FULL / BALANCE DUE stamp, actual time and equipment used. Discount and advance rows appear only when non-zero, then each split payment, a GPAY / CASH split summary, the balance and its promised date, the aftercare guide and a signatory line.
+  - **Invoice** `INV-0001` shows a PAID IN FULL / BALANCE DUE stamp, actual time and equipment used. Discount and advance rows appear only when non-zero, then each split payment, a UPI / CASH split summary, the balance and its promised date, the aftercare guide and a signatory line.
   The work's stage picks which document opens.
 - **Sending:** *Send PDF on WhatsApp* uses the share sheet with the file on phones (`navigator.share({ files })`). On computers it downloads the PDF and opens `wa.me` with the message.
 - **Stock:** completing a work takes one of each needle used from stock (reversed if the stage goes back or the work is deleted). Stock purchases in Expenses add to it.

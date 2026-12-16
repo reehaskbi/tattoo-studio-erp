@@ -4,13 +4,14 @@ import { createBackup, inspectBackup, restoreBackup } from '../backup.js';
 import { installPrompt, promptInstall, refreshShell, themePref, setTheme } from '../app.js';
 import { hasPin, setPin, removePin, checkPin } from '../lock.js';
 import { icon } from '../icons.js';
+import { APP_VERSION, RELEASES } from '../version.js';
 
 export async function renderSettings(root) {
   const s = state.settings;
   const section = new URLSearchParams(location.hash.split('?')[1] || '').get('s');
   const lb = s.lastBackup ? new Date(s.lastBackup) : null;
   root.innerHTML = `
-    ${pageHead('Settings', { sub: 'Studio profile, business rules, custom lists, appearance, security and your data.' })}
+    ${pageHead('Settings', { sub: 'Studio profile, business rules, custom lists, appearance, security and your data.', actions: `<a class="version-badge" href="#st-about" data-jump title="Release notes">v${APP_VERSION}</a>` })}
     <div class="settings-grid">
       <nav class="settings-nav" aria-label="Settings sections">
         <a href="#/studio">${icon('building', 15)} Studio profile ${icon('right', 13)}</a>
@@ -20,6 +21,7 @@ export async function renderSettings(root) {
         <a href="#st-lock" data-jump>${icon('lock', 15)} App lock</a>
         <a href="#st-backup" data-jump>${icon('database', 15)} Backup & restore</a>
         <a href="#st-data" data-jump>${icon('sparkles', 15)} Demo data</a>
+        <a href="#st-about" data-jump>${icon('list', 15)} Release notes <span class="version-badge sm">v${APP_VERSION}</span></a>
       </nav>
       <div class="stack">
         <form class="stack" novalidate data-settings>
@@ -75,6 +77,8 @@ export async function renderSettings(root) {
           <div class="form-actions left">
             ${hasDemo() ? `<button class="btn btn-danger-ghost" data-rmdemo>${icon('trash', 15)} Remove demo data</button>` : `<button class="btn btn-primary" data-demo>${icon('sparkles', 15)} Load demo data</button>`}
           </div></section>
+
+        ${aboutCard()}
 
         <section class="card" id="installCard" ${installPrompt() ? '' : 'hidden'}><div class="card-head"><h2>Install app</h2></div>
           <p>Install ${esc(s.studioName)} on this device so it opens like a normal app and works offline.</p>
@@ -234,4 +238,12 @@ function pinDialog(done, removing = false) {
     await setPin(pin);
     m.close(); toast('PIN saved'); done();
   };
+}
+
+/** Version badge and changelog, newest release first (open). */
+function aboutCard() {
+  return `<section class="card settings-section" id="st-about"><div class="card-head"><div><h2>About &amp; release notes</h2><div class="sub">VICEROY TATTOOS studio app · installed version</div></div><span class="version-badge">v${APP_VERSION}</span></div>
+    <div class="releases">${RELEASES.map((r, i) => `<details class="release" ${i === 0 ? 'open' : ''}>
+      <summary><span class="version-badge ${i ? 'old' : ''}">v${r.version}</span><b>${esc(r.title)}</b><span class="small muted">${fmtDate(r.date)}${i === 0 ? ' · current' : ''}</span></summary>
+      <ul>${r.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>`).join('')}</div></section>`;
 }

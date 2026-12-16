@@ -140,8 +140,8 @@ function sampleWork(kind) {
     startDate: est ? '' : day, endDate: est ? '' : day, startTime: est ? '' : '11:00', endTime: est ? '' : '15:00',
     estHours: 4, actualMins: 255, estCharge: 12000, charge: 12500, discount: inv ? 500 : 0,
     payments: est ? [] : [
-      { date: addDaysISO(t, -8), amount: 3000, mode: 'GPAY', type: 'advance' },
-      ...(inv ? [{ date: day, amount: 4000, mode: 'GPAY', type: 'payment' }, { date: day, amount: 3000, mode: 'CASH', type: 'payment' }] : []),
+      { date: addDaysISO(t, -8), amount: 3000, mode: 'UPI', type: 'advance' },
+      ...(inv ? [{ date: day, amount: 4000, mode: 'UPI', type: 'payment' }, { date: day, amount: 3000, mode: 'CASH', type: 'payment' }] : []),
     ],
     balanceDueDate: inv ? addDaysISO(t, 10) : '',
     reschedules: [],

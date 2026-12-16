@@ -3,7 +3,8 @@
 import {
   state, getClient, clientName, getWork, saveWork, deleteWork, getImage, paidOf, advanceOf, finalPayments, balanceOf, amountOf,
   workTitle, workEnd, workDays, needlesList, coloursList, stockState, daysBetween, todayISO, addDaysISO, thumbOf, isOverdue,
-  rescheduleWork, master, slotEnd, STATUSES, STATUS_LONG, PAYMENT_MODES,
+  rescheduleWork, master, slotEnd, STATUSES, STATUS_LONG, PAYMENT_MODES, normalizeMode, cancelWork, restoreWork, cancelBadge, CANCEL_BY,
+  payStage, voidPayment,
 } from '../store.js';
 import {
   $, $$, esc, money, fmtDay, fmtDate, fmtTime, pageHead, iconBtn, emptyState, confirmDialog, toast, statusPill, seg, setFieldError,
@@ -15,7 +16,7 @@ import { openWhatsApp } from '../whatsapp.js';
 import { openClientForm } from '../clientform.js';
 
 const ui = { scope: 'latest', status: 'all', cat: 'all' };
-const DOC_LABEL = { estimate: 'Estimate', scheduled: 'Booking', completed: 'Invoice' };
+const DOC_LABEL = { estimate: 'Estimate', scheduled: 'Booking', completed: 'Invoice', cancelled: 'Estimate' };
 
 // ====================== List ======================
 export function renderWorks(root) {
@@ -35,7 +36,7 @@ export function renderWorks(root) {
     </div>
     <div class="filters">
       ${seg([['latest', 'Latest 10'], ['all', 'All Works'], ['due', `Balance Due${dueCount ? ` <span class="seg-n">${dueCount}</span>` : ''}`]], ui.scope, 'scope')}
-      <div class="chips-scroll" role="group" aria-label="Status">${[['all', 'All'], ['estimate', 'Estimate'], ['scheduled', 'Scheduled'], ['completed', 'Completed']]
+      <div class="chips-scroll" role="group" aria-label="Status">${[['all', 'All'], ['estimate', 'Estimate'], ['scheduled', 'Scheduled'], ['completed', 'Completed'], ['cancelled', 'Cancelled']]
         .map(([k, l]) => `<button type="button" class="fchip ${ui.status === k ? 'on' : ''}" data-status="${k}" aria-pressed="${ui.status === k}">${l}</button>`).join('')}</div>
       <select data-cat aria-label="Category"><option value="all">All categories</option>${cats.map(c => `<option ${ui.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
     </div>
@@ -53,6 +54,7 @@ export function renderWorks(root) {
           `<a class="btn btn-primary btn-sm" href="#/works/new">${icon('plus', 15)} Add Work</a>`);
     $$('[data-wa]', root).forEach(b => b.onclick = () => openWhatsApp(getWork(b.dataset.wa), { onDone: paint }));
     $$('[data-resched]', root).forEach(b => b.onclick = () => openReschedule(getWork(b.dataset.resched), () => renderWorks(root)));
+    $$('[data-cancel-work]', root).forEach(b => b.onclick = () => openCancel(getWork(b.dataset.cancelWork), () => renderWorks(root)));
     $$('[data-del]', root).forEach(b => b.onclick = async () => {
       const w = getWork(b.dataset.del);
       const paid = paidOf(w);
@@ -72,24 +74,28 @@ export function dueBadge(w) {
   if (!bal) return '';
   return `<span class="badge ${isOverdue(w) ? 'overdue' : 'warn'}" title="${isOverdue(w) ? 'Promised date has passed' : 'Balance due'}">${icon('alert', 12)} Due: ${money(bal)}${w.balanceDueDate ? ` (${fmtDay(w.balanceDueDate)})` : ''}</span>`;
 }
+export const cancelledBadge = w => w.status === 'cancelled'
+  ? `<span class="badge cancelled" title="${esc(CANCEL_BY[w.cancel?.by] || CANCEL_BY.party)}${w.cancel?.note ? ` · ${esc(w.cancel.note)}` : ''}">${icon('ban', 12)} ${cancelBadge(w)}</span>` : '';
 export const reschedBadge = w => (w.reschedules || []).length ? `<span class="badge resched" title="Rescheduled ${w.reschedules.length} time${w.reschedules.length > 1 ? 's' : ''}">${icon('repeat', 12)} Rescheduled ${w.reschedules.length}x</span>` : '';
 
 function card(w) {
   const c = getClient(w.clientId), th = thumbOf(w);
   const when = w.startDate ? `${fmtDay(w.startDate)}${workDays(w) > 1 ? ` → ${fmtDay(workEnd(w))}` : ''}${w.startTime ? ` · ${fmtTime(w.startTime)}${slotEnd(w) ? `–${fmtTime(slotEnd(w))}` : ''}` : ''}` : 'Not scheduled yet';
   const adv = advanceOf(w);
-  return `<article class="wcard">
+  const live = w.status !== 'cancelled';
+  return `<article class="wcard${live ? '' : ' is-cancelled'}">
     <a class="wthumb" href="#/works/edit/${w.id}" aria-label="Open work">${th ? `<img src="${th}" alt="" loading="lazy">` : icon('image', 22)}${w.finalThumb ? '<span class="wthumb-tag">Final</span>' : ''}</a>
     <div class="wmain">
       <a class="wtitle" href="#/works/edit/${w.id}">${esc(workTitle(w))}</a>
       <div class="wmeta"><span>${icon('user', 13)}${esc(clientName(c))}${c?.location ? ` · ${esc(c.location)}` : ''}</span><span>${icon('calendar', 13)}${when}</span></div>
-      <div class="wbadges">${statusPill(w.status)}${reschedBadge(w)}${dueBadge(w)}${w.status === 'scheduled' && adv ? `<span class="badge ok">Adv ${money(adv)}</span>` : ''}</div>
+      <div class="wbadges">${live ? statusPill(w.status) : cancelledBadge(w)}${reschedBadge(w)}${dueBadge(w)}${w.status === 'scheduled' && adv ? `<span class="badge ok">Adv ${money(adv)}</span>` : ''}</div>
     </div>
     <div class="wside">
-      <div class="wamt"><b>${money(amountOf(w))}</b>${w.status === 'completed' && amountOf(w) && !balanceOf(w) ? '<span class="badge ok">Paid</span>' : w.status !== 'completed' && amountOf(w) ? '<span class="small muted">quoted</span>' : ''}</div>
+      <div class="wamt"><b>${money(amountOf(w))}</b>${w.status === 'completed' && amountOf(w) && !balanceOf(w) ? '<span class="badge ok">Paid</span>' : w.status !== 'completed' && amountOf(w) ? `<span class="small muted">${live ? 'quoted' : 'was quoted'}</span>` : ''}</div>
       <div class="wact">
-        <button type="button" class="btn btn-sm btn-wa" data-wa="${w.id}" title="Preview & share the ${DOC_LABEL[w.status].toLowerCase()} PDF">${icon('whatsapp', 15)}<span><span class="wide-only">Preview &amp; </span>Share PDF</span></button>
+        ${live ? `<button type="button" class="btn btn-sm btn-wa" data-wa="${w.id}" title="Preview & share the ${DOC_LABEL[w.status].toLowerCase()} PDF">${icon('whatsapp', 15)}<span><span class="wide-only">Preview &amp; </span>Share PDF</span></button>` : ''}
         ${w.status === 'scheduled' ? `<button type="button" class="btn btn-sm" data-resched="${w.id}" title="Move to a new date or time">${icon('repeat', 15)}<span class="wide-only">Reschedule</span></button>` : ''}
+        ${w.status === 'estimate' || w.status === 'scheduled' ? iconBtn('ban', 'Cancel work', `data-cancel-work="${w.id}"`, 'danger') : ''}
         <a class="icon-btn" href="#/works/edit/${w.id}" aria-label="Edit work" title="Edit">${icon('edit', 16)}</a>
         ${iconBtn('trash', 'Delete work', `data-del="${w.id}"`, 'danger')}
       </div>
@@ -135,6 +141,43 @@ export function openReschedule(w, done) {
   f.onsubmit = e => { e.preventDefault(); ok(); };
 }
 
+// ====================== Cancel ======================
+/** Cancel an Estimate or Scheduled work, recording who cancelled it. A booking's slot is released. */
+export function openCancel(w, done) {
+  if (!w || !['estimate', 'scheduled'].includes(w.status)) return;
+  const adv = advanceOf(w);
+  const m = modal({
+    title: 'Cancel work',
+    subtitle: `${esc(workTitle(w))} · ${esc(clientName(getClient(w.clientId)))}`,
+    body: `<form class="form" data-f novalidate>
+      ${w.status === 'scheduled' && w.startDate ? `<div class="resched-now">${icon('calendar', 16)}<div><span class="small muted">This frees the booked slot</span><b>${fmtDate(w.startDate)}${workDays(w) > 1 ? ` – ${fmtDate(workEnd(w))}` : ''}${w.startTime ? ` · ${fmtTime(w.startTime)}` : ''}</b></div></div>` : ''}
+      <div class="field"><label>Cancelled by <em>*</em></label>
+        <div class="cancel-by" role="radiogroup" aria-label="Cancelled by">${Object.entries(CANCEL_BY).map(([k, l]) =>
+          `<label class="pill-radio"><input type="radio" name="by" value="${k}"><span>${icon(k === 'party' ? 'user' : 'building', 15)} ${l}</span></label>`).join('')}</div></div>
+      <div class="field"><label for="c-note">Note (optional)</label><input id="c-note" name="note" maxlength="140" placeholder="Changed mind, budget, studio unavailable…" autocomplete="off"></div>
+      ${adv ? `<p class="small muted">${icon('wallet', 14)} The advance of ${money(adv)} stays recorded on this work. Refund it outside the app if you return it.</p>` : ''}
+    </form>`,
+    footer: `<button class="btn" data-close>Keep work</button><button class="btn btn-danger" data-ok>${icon('ban', 16)} Cancel work</button>`,
+  });
+  const f = $('[data-f]', m.el);
+  const ok = async () => {
+    const by = f.querySelector('[name=by]:checked')?.value;
+    setFieldError(f, 'by', by ? '' : 'Choose who cancelled');
+    if (!by) return;
+    const rec = await cancelWork(w.id, { by, note: f.elements.note.value.trim() });
+    toast(`${cancelBadge(rec)}${w.status === 'scheduled' ? ' · slot released' : ''}`);
+    m.close(); done && done(rec);
+  };
+  $('[data-ok]', m.el).onclick = ok;
+  f.onsubmit = e => { e.preventDefault(); ok(); };
+}
+
+/** Full, uncropped-to-square view of a work image. */
+function viewImage(src, title) {
+  if (!src) return;
+  modal({ title, wide: true, body: `<div class="lightbox"><img src="${src}" alt="${esc(title)}"></div>`, footer: '<button class="btn" data-close>Close</button>' });
+}
+
 // ====================== Form ======================
 const chipsHTML = (list, sel, kind) => list.length ? list.map(it => kind === 'n'
   ? `<button type="button" class="chip ${sel.includes(it.id) ? 'on' : ''}" data-id="${it.id}" aria-pressed="${sel.includes(it.id)}">${esc(it.name)}<small class="q-${stockState(it)}">${+it.quantity || 0}</small></button>`
@@ -146,8 +189,9 @@ const imgBox = (kind, th, label) => `
     <div class="img-square" data-drop>${th ? `<img src="${th}" alt="">` : `<span>${icon('image', 26)}<br>${label}</span>`}</div>
     <div class="img-actions">
       <label class="btn">${icon('upload', 16)} <span data-up-label>${th ? 'Replace photo' : 'Upload photo'}</span><input type="file" accept="image/*" data-file hidden></label>
+      <button type="button" class="btn btn-ghost" data-view-img ${th ? '' : 'hidden'} title="View the full image">${icon('search', 15)} View full</button>
       <button type="button" class="btn btn-ghost danger" data-rm-img ${th ? '' : 'hidden'}>${icon('trash', 15)} Remove</button>
-      <span class="hint-text">${kind === 'final' ? 'Crop it to a square. It becomes the work’s main thumbnail.' : 'The client’s reference design. Drag & drop works too.'}</span>
+      <span class="hint-text">${kind === 'final' ? 'Crop to any shape. The list shows a square tile; the full crop is kept.' : 'The client’s reference design. Crop to any shape; drag & drop works too.'}</span>
     </div>
   </div>`;
 
@@ -162,12 +206,22 @@ export async function renderWorkForm(root, id) {
     estNeedles: [], estColours: [], needles: [], colours: [], charge: '', discount: 0, payments: [], balanceDueDate: '', note: '', reschedules: [],
   };
   const wasDone = existing?.status === 'completed';
+  const isCancelled = existing?.status === 'cancelled';
+  if (isCancelled) v.status = existing.cancel?.from || 'estimate'; // show the stage it stopped at
+  // Once a slot is booked, dates and times change only through Reschedule (counted + history kept).
+  const locked = existing?.status === 'scheduled';
+  const ro = locked ? 'readonly aria-readonly="true" tabindex="-1"' : '';
+  const lockIc = `<span class="lock-ic" title="Locked: use Reschedule">${icon('lock', 12)}</span>`;
   const finNeedles = wasDone ? (v.needles || []) : (v.needles?.length ? v.needles : v.estNeedles || []);
   const finColours = wasDone ? (v.colours || []) : (v.colours?.length ? v.colours : v.estColours || []);
   const am = +v.actualMins || 0;
-  const advList = (v.payments || []).filter(p => p.type === 'advance');
-  const adv0 = advanceOf(v);
-  let splits = finalPayments(v).filter(p => p.type !== 'refund').map(p => ({ ...p }));
+  // Saved payments are locked: never edited in place, only voided through the protected pop-up.
+  // New entries (advances in Stage 2, bill payments in Stage 3) stay editable until the work is saved.
+  let saved = (v.payments || []).map(p => ({ ...p, mode: normalizeMode(p.mode) }));
+  let voided = [...(v.voidedPayments || [])];
+  const savedAdv = () => saved.filter(p => p.type === 'advance');
+  const savedFinal = () => saved.filter(p => p.type !== 'advance');
+  const advDrafts = [], splits = [];
   const imgs = { ref: undefined, final: undefined }; // undefined = unchanged, null = removed, dataURL = new
   const thumbs = { ref: v.thumb || null, final: v.finalThumb || null };
   const cats = [...new Set([...master('tattooCategories'), v.category].filter(Boolean))];
@@ -175,6 +229,7 @@ export async function renderWorkForm(root, id) {
   root.innerHTML = `
     ${pageHead(existing ? 'Edit work' : 'Add work', { sub: existing ? `${esc(workTitle(v))} · ${esc(clientName(getClient(v.clientId)))}` : 'Start with an enquiry, then book it and complete it.',
       actions: `<a class="btn" href="#/works">${icon('left', 16)} Back</a>` })}
+    ${isCancelled ? `<div class="cancel-banner">${icon('ban', 18)}<div><b>${esc(cancelBadge(existing))}</b><span class="small">${esc(CANCEL_BY[existing.cancel?.by] || CANCEL_BY.party)} on ${fmtDate((existing.cancel?.at || existing.updatedAt || '').slice(0, 10))}${existing.cancel?.note ? ` · ${esc(existing.cancel.note)}` : ''}. The slot is released and it is not counted on the calendar.</span></div><button type="button" class="btn btn-sm" data-restore>${icon('repeat', 15)} Restore to ${esc(STATUS_LONG[existing.cancel?.from || 'estimate'])}</button></div>` : ''}
     <form class="work-form" novalidate data-form>
       <section class="card form-sec">
         <div class="field client-pick">
@@ -189,7 +244,7 @@ export async function renderWorkForm(root, id) {
         <div class="field">
           <label>Stage <span class="muted small">· the work is saved under the active stage</span></label>
           <div class="flow" role="radiogroup" aria-label="Workflow stage">${STATUSES.map((s, i) => `
-            <label class="flow-step ${s}"><input type="radio" name="status" value="${s}" ${v.status === s ? 'checked' : ''}><span><em>${i + 1}</em>${STATUS_LONG[s]}</span></label>`).join('<span class="flow-arrow" aria-hidden="true">→</span>')}
+            <label class="flow-step ${s}"><input type="radio" name="status" value="${s}" ${v.status === s ? 'checked' : ''} ${isCancelled ? 'disabled' : ''}><span><em>${i + 1}</em>${STATUS_LONG[s]}</span></label>`).join('<span class="flow-arrow" aria-hidden="true">→</span>')}
           </div>
         </div>
       </section>
@@ -214,24 +269,26 @@ export async function renderWorkForm(root, id) {
       <details class="card stage-sec" data-sec="scheduled">
         <summary><span class="step">2</span><span class="ss-t"><b>Scheduled</b><span class="ss-sum" data-sum="scheduled"></span></span>${icon('down', 18)}</summary>
         <div class="stage-body">
+          ${locked ? `<div class="lock-line"><span class="badge slot-lock">${icon('lock', 12)} Slot booked · locked</span><span class="small muted">Dates and times change only through Reschedule.</span></div>` : ''}
           ${(v.reschedules || []).length ? `<div class="resched-line">${reschedBadge(v)}<span class="small muted">Last moved from ${fmtDate(v.reschedules.at(-1).startDate)}</span></div>` : ''}
+          <div class="sched-fields ${locked ? 'is-locked' : ''}">
           <div class="grid-3">
-            <div class="field"><label for="f-start">Start date <em>*</em></label><input id="f-start" type="date" name="startDate" value="${esc(v.startDate)}"></div>
-            <div class="field"><label for="f-end">End date</label><input id="f-end" type="date" name="endDate" value="${esc(v.endDate || v.startDate)}"></div>
-            <div class="field"><label>Total days</label><output class="out" data-days>—</output></div>
+            <div class="field"><label for="f-start">Start date <em>*</em>${locked ? lockIc : ''}</label><input id="f-start" type="date" name="startDate" value="${esc(v.startDate)}" ${ro}></div>
+            <div class="field"><label for="f-end">End date${locked ? lockIc : ''}</label><input id="f-end" type="date" name="endDate" value="${esc(v.endDate || v.startDate)}" ${ro}></div>
+            <div class="field"><label>Total days${locked ? lockIc : ''}</label><output class="out" data-days>—</output></div>
           </div>
           <div class="grid-2">
-            <div class="field"><label for="f-time">Slot start time</label><input id="f-time" type="time" name="startTime" value="${esc(v.startTime)}"></div>
-            <div class="field"><label for="f-etime">Slot end time</label><input id="f-etime" type="time" name="endTime" value="${esc(v.endTime || '')}"><span class="hint-text" data-slot-hint></span></div>
+            <div class="field"><label for="f-time">Slot start time${locked ? lockIc : ''}</label><input id="f-time" type="time" name="startTime" value="${esc(v.startTime)}" ${ro}></div>
+            <div class="field"><label for="f-etime">Slot end time${locked ? lockIc : ''}</label><input id="f-etime" type="time" name="endTime" value="${esc(v.endTime || '')}" ${ro}><span class="hint-text" data-slot-hint></span></div>
           </div>
-          ${existing?.status === 'scheduled' ? `<div class="resched-cta"><span class="small muted">Moving the appointment? Use Reschedule so the change is counted and the old date is kept.</span><button type="button" class="btn btn-sm" data-resched-form>${icon('repeat', 15)} Reschedule…</button></div>` : ''}
-          <div class="adv-box">
-            <label class="switch"><input type="checkbox" name="hasAdvance" ${adv0 > 0 ? 'checked' : ''}><span class="sw-track"></span><span><b>Advance received</b><span class="small muted">Optional. Book with or without an advance.</span></span></label>
-            <div class="grid-3" data-adv-fields>
-              <div class="field"><label for="f-adv">Advance amount (₹)</label><input id="f-adv" type="number" inputmode="numeric" min="0" name="advAmount" value="${adv0 || ''}" placeholder="0"></div>
-              <div class="field"><label for="f-advm">Payment mode</label><select id="f-advm" name="advMode">${PAYMENT_MODES.map(p => `<option ${(advList.at(-1)?.mode || 'GPAY') === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
-              <div class="field"><label for="f-advd">Payment date</label><input id="f-advd" type="date" name="advDate" value="${esc(advList[0]?.date || todayISO())}"></div>
-            </div>
+          </div>
+          ${locked ? `<div class="resched-cta"><span class="small muted">Moving the appointment? Reschedule counts the change${(v.reschedules || []).length ? ` (next: ${(v.reschedules || []).length + 1}x)` : ''} and keeps the old slot in history.</span><button type="button" class="btn btn-sm btn-primary" data-resched-form>${icon('repeat', 15)} Reschedule…</button></div>` : ''}
+          <div class="adv-box splits" data-field="advAmount">
+            <div class="splits-head"><b>Advance payments</b><span class="small muted">Optional. Book with or without an advance.</span></div>
+            <div data-locked="adv"></div>
+            <div data-drafts="adv"></div>
+            <button type="button" class="btn btn-sm" data-add-adv>${icon('plus', 15)} Add Advance</button>
+            <div data-voided="adv"></div>
           </div>
         </div>
       </details>
@@ -253,9 +310,11 @@ export async function renderWorkForm(root, id) {
             <div class="field bill-row"><label for="f-disc">Discount (₹)</label><input id="f-disc" type="number" inputmode="numeric" min="0" name="discount" value="${+v.discount || ''}" placeholder="0"></div>
             <div class="bill-row adv" data-adv-line><span>Advance paid</span><b data-adv-out></b></div>
             <div class="splits">
-              <div class="splits-head"><b>Payments</b><span class="small muted">Split across modes if needed</span></div>
-              <div data-splits></div>
+              <div class="splits-head"><b>Payments</b><span class="small muted">Split across modes if needed · saved entries are locked</span></div>
+              <div data-locked="pay"></div>
+              <div data-drafts="pay"></div>
               <button type="button" class="btn btn-sm" data-add-pay>${icon('plus', 15)} Add Payment</button>
+              <div data-voided="pay"></div>
             </div>
             <div class="bill-total"><span>Balance due</span><output data-bal>₹0</output></div>
             <div class="field due-date" data-due-wrap><label for="f-due">Balance promised / due date</label><input id="f-due" type="date" name="balanceDueDate" value="${esc(v.balanceDueDate || '')}"><span class="hint-text">Shown on the invoice and in Reports → Pending balances.</span></div>
@@ -265,7 +324,8 @@ export async function renderWorkForm(root, id) {
       </details>
 
       <div class="form-bar">
-        <a class="btn" href="#/works">Cancel</a>
+        ${existing && ['estimate', 'scheduled'].includes(existing.status) ? `<button type="button" class="btn btn-ghost danger form-bar-left" data-cancel-form>${icon('ban', 16)}<span class="wide-only">Cancel work</span></button>` : ''}
+        <a class="btn" href="#/works">Back</a>
         <button type="submit" class="btn" data-save>${icon('check', 16)} Save</button>
         <button type="button" class="btn btn-primary" data-save-send></button>
       </div>
@@ -322,6 +382,7 @@ export async function renderWorkForm(root, id) {
       if (i === idx) s.open = true; else if (first || i < idx) s.open = false;
     });
     $('[data-save-send]', root).innerHTML = `${icon(st === 'completed' ? 'receipt' : 'whatsapp', 16)} Save & ${DOC_LABEL[st]} PDF`;
+    $('[data-save-send]', root).hidden = isCancelled;
     if (!first) secs[idx].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
   $$('[name=status]', form).forEach(r => r.addEventListener('change', () => {
@@ -337,31 +398,93 @@ export async function renderWorkForm(root, id) {
     showStage();
   }));
 
-  // ---- split payments ----
-  const splitHost = $('[data-splits]', root);
-  const paintSplits = () => {
-    splitHost.innerHTML = splits.length ? splits.map((p, i) => `<div class="split-row" data-i="${i}">
-      <input type="number" inputmode="numeric" min="0" placeholder="Amount ₹" aria-label="Amount" data-k="amount" value="${esc(p.amount || '')}">
-      <select aria-label="Payment mode" data-k="mode">${PAYMENT_MODES.map(m => `<option ${p.mode === m ? 'selected' : ''}>${m}</option>`).join('')}</select>
-      <input type="date" aria-label="Payment date" data-k="date" value="${esc(p.date || todayISO())}">
-      ${iconBtn('x', 'Remove payment', `data-rm-pay="${i}"`, 'danger')}
-    </div>`).join('') : '<p class="small muted splits-empty">No payments recorded on this bill yet.</p>';
-    $$('[data-rm-pay]', splitHost).forEach(b => b.onclick = () => { splits.splice(+b.dataset.rmPay, 1); paintSplits(); recalc(); });
+  // ---- payments: locked saved entries + editable new entries ----
+  const DRAFTS = { adv: advDrafts, pay: splits };
+  const stageWork = () => getWork(existing?.id) || v;
+  const lockedRow = p => {
+    const signed = (p.type === 'refund' ? -1 : 1) * (+p.amount || 0);
+    return `<button type="button" class="pay-locked" data-pid="${esc(p.id)}" title="Saved payment · locked. Tap for options.">
+      <span class="pl-ic">${icon('lock', 14)}</span>
+      <span class="pl-main"><b>${signed < 0 ? '− ' : ''}${money(Math.abs(signed))}</b><span>${esc(payStage(p, stageWork()))} · ${esc(p.mode)} · ${fmtDate(p.date)}</span></span>
+      <span class="pl-tag">Locked</span>
+    </button>`;
   };
-  splitHost.addEventListener('input', e => { const r = e.target.closest('[data-i]'); if (r) splits[+r.dataset.i][e.target.dataset.k] = e.target.value; });
-  splitHost.addEventListener('change', e => { const r = e.target.closest('[data-i]'); if (r) splits[+r.dataset.i][e.target.dataset.k] = e.target.value; });
-  $('[data-add-pay]', root).onclick = () => {
-    const rest = Math.max(0, billNow().bal);
-    splits.push({ amount: rest || '', mode: splits.at(-1)?.mode || 'GPAY', date: todayISO(), type: 'payment' });
-    paintSplits(); recalc();
-    $$('[data-k=amount]', splitHost).at(-1)?.focus();
+  const paintPayments = () => {
+    for (const k of ['adv', 'pay']) {
+      const list = k === 'adv' ? savedAdv() : savedFinal(), drafts = DRAFTS[k];
+      $(`[data-locked="${k}"]`, root).innerHTML = list.map(lockedRow).join('');
+      $(`[data-drafts="${k}"]`, root).innerHTML = drafts.map((p, i) => `<div class="split-row is-new" data-list="${k}" data-i="${i}">
+        <input type="number" inputmode="numeric" min="0" placeholder="Amount ₹" aria-label="Amount" data-k="amount" value="${esc(p.amount || '')}">
+        <select aria-label="Payment mode" data-k="mode">${PAYMENT_MODES.map(m => `<option ${p.mode === m ? 'selected' : ''}>${m}</option>`).join('')}</select>
+        <input type="date" aria-label="Payment date" data-k="date" value="${esc(p.date || todayISO())}">
+        ${iconBtn('x', 'Remove this new entry', `data-rm-draft="${k}:${i}"`, 'danger')}
+      </div>`).join('') + (drafts.length ? `<p class="hint-text draft-hint">${icon('lock', 12)} New entr${drafts.length > 1 ? 'ies lock' : 'y locks'} when you save.</p>` : '')
+        + (!list.length && !drafts.length ? `<p class="small muted splits-empty">${k === 'adv' ? 'No advance recorded.' : 'No payments recorded on this bill yet.'}</p>` : '');
+      const vlist = voided.filter(p => (p.type === 'advance') === (k === 'adv'));
+      $(`[data-voided="${k}"]`, root).innerHTML = vlist.length ? `<details class="voided"><summary>${vlist.length} voided entr${vlist.length > 1 ? 'ies' : 'y'}</summary>${vlist.map(p =>
+        `<div class="voided-row"><s>${money(p.amount)}</s><span>${esc(p.stage || payStage(p, stageWork()))} · ${esc(normalizeMode(p.mode))} · ${fmtDate(p.date)}</span><span class="small muted">Voided ${fmtDate((p.voidedAt || '').slice(0, 10))}${p.reason ? ` · ${esc(p.reason)}` : ''}</span></div>`).join('')}</details>` : '';
+    }
+    $$('[data-rm-draft]', root).forEach(b => b.onclick = () => { const [k, i] = b.dataset.rmDraft.split(':'); DRAFTS[k].splice(+i, 1); paintPayments(); recalc(); });
+    $$('[data-pid]', root).forEach(b => b.onclick = () => openPaymentLock(saved.find(p => p.id === b.dataset.pid)));
+  };
+  const onDraft = e => { const r = e.target.closest('[data-list]'); if (r && e.target.dataset.k) DRAFTS[r.dataset.list][+r.dataset.i][e.target.dataset.k] = e.target.value; };
+  for (const k of ['adv', 'pay']) { const h = $(`[data-drafts="${k}"]`, root); h.addEventListener('input', onDraft); h.addEventListener('change', onDraft); }
+  const addDraft = k => {
+    const rest = k === 'pay' ? Math.max(0, billNow().bal) : 0;
+    const last = DRAFTS[k].at(-1)?.mode || (k === 'adv' ? savedAdv() : savedFinal()).at(-1)?.mode || PAYMENT_MODES[0];
+    DRAFTS[k].push({ amount: rest || '', mode: normalizeMode(last), date: todayISO() });
+    paintPayments(); recalc();
+    $$(`[data-drafts="${k}"] [data-k=amount]`, root).at(-1)?.focus();
+  };
+  $('[data-add-pay]', root).onclick = () => addDraft('pay');
+  $('[data-add-adv]', root).onclick = () => addDraft('adv');
+
+  /** Protected pop-up for a locked payment: details, and a guarded void. */
+  const openPaymentLock = p => {
+    if (!p || !existing) return;
+    const stg = payStage(p, stageWork()), signed = (p.type === 'refund' ? -1 : 1) * (+p.amount || 0);
+    const m = modal({
+      title: 'Locked payment entry',
+      subtitle: `${esc(workTitle(stageWork()))} · ${esc(clientName(getClient(stageWork().clientId)))}`,
+      body: `<div class="pay-detail">
+          <div><span>Amount</span><b>${signed < 0 ? '− ' : ''}${money(Math.abs(signed))}</b></div>
+          <div><span>Mode</span><b>${esc(p.mode)}</b></div>
+          <div><span>Date</span><b>${fmtDate(p.date)}</b></div>
+          <div><span>Stage</span><b>${esc(stg)}</b></div>
+        </div>
+        <p class="small muted">${icon('lock', 13)} Saved payments can't be edited. To take more money, add a new entry with <b>${p.type === 'advance' ? 'Add Advance' : 'Add Payment'}</b>.</p>
+        <details class="void-zone" data-void>
+          <summary>${icon('alert', 15)} Remove / void this entry…</summary>
+          <form class="form" data-f novalidate>
+            <p class="small">Only for a payment recorded by mistake. It is removed from collections and Reports, the balance due is recalculated, and the entry is kept in this work's voided list.</p>
+            <div class="field"><label for="v-why">Reason <em>*</em></label><input id="v-why" name="reason" maxlength="120" placeholder="Entered twice, wrong amount, wrong work…" autocomplete="off"></div>
+            <label class="check"><input type="checkbox" name="sure"> <span>I understand ${money(Math.abs(signed))} will be removed from this work.</span></label>
+          </form>
+        </details>`,
+      footer: `<button class="btn" data-close>Close</button><button class="btn btn-danger" data-void-ok disabled>${icon('trash', 15)} Remove / Void Payment Entry</button>`,
+    });
+    const f = $('[data-f]', m.el), ok = $('[data-void-ok]', m.el);
+    const check = () => { ok.disabled = !(f.elements.reason.value.trim().length >= 3 && f.elements.sure.checked && $('[data-void]', m.el).open); };
+    f.addEventListener('input', check); f.addEventListener('change', check); $('[data-void]', m.el).addEventListener('toggle', check);
+    f.onsubmit = e => e.preventDefault();
+    ok.onclick = async () => {
+      check(); if (ok.disabled) return;
+      ok.disabled = true;
+      const rec = await voidPayment(existing.id, p.id, f.elements.reason.value);
+      saved = (rec.payments || []).map(x => ({ ...x, mode: normalizeMode(x.mode) }));
+      voided = [...(rec.voidedPayments || [])];
+      m.close(); paintPayments(); recalc();
+      toast(`Payment of ${money(Math.abs(signed))} voided · balance recalculated`);
+    };
   };
 
   // ---- live calculations ----
-  const advNow = () => el('hasAdvance').checked ? Math.max(0, +el('advAmount').value || 0) : 0;
+  const sumSaved = list => list.reduce((a, p) => a + (p.type === 'refund' ? -1 : 1) * (+p.amount || 0), 0);
+  const sumDrafts = list => list.reduce((a, p) => a + Math.max(0, +p.amount || 0), 0);
+  const advNow = () => sumSaved(savedAdv()) + sumDrafts(advDrafts);
   const billNow = () => {
     const charge = +el('charge').value || 0, disc = +el('discount').value || 0, adv = advNow();
-    const paid = splits.reduce((s, p) => s + (+p.amount || 0), 0);
+    const paid = sumSaved(savedFinal()) + sumDrafts(splits);
     return { charge, disc, adv, paid, bal: charge - disc - adv - paid };
   };
   const recalc = () => {
@@ -371,7 +494,6 @@ export async function renderWorkForm(root, id) {
     $('[data-days]', root).textContent = s ? `${nd} day${nd > 1 ? 's' : ''}` : '—';
     $('[data-slot-hint]', root).textContent = !el('endTime').value && el('startTime').value && +el('estHours').value
       ? `Leave empty to use ${el('estHours').value} hrs → ${fmtTime(slotEnd({ startTime: el('startTime').value, estHours: +el('estHours').value, startDate: s, endDate: el('endDate').value }))}` : '';
-    $('[data-adv-fields]', root).hidden = !el('hasAdvance').checked;
     const b = billNow();
     $('[data-adv-line]', root).hidden = !(b.adv > 0);
     $('[data-adv-out]', root).textContent = '− ' + money(b.adv);
@@ -388,10 +510,17 @@ export async function renderWorkForm(root, id) {
   };
   form.addEventListener('input', recalc);
   form.addEventListener('change', recalc);
-  paintSplits(); recalc(); showStage(true);
+  paintPayments(); recalc(); showStage(true);
 
   const rb = $('[data-resched-form]', root);
   if (rb) rb.onclick = () => openReschedule(existing, () => renderWorkForm(root, id));
+  const cb = $('[data-cancel-form]', root);
+  if (cb) cb.onclick = () => openCancel(existing, () => { location.hash = '#/works'; });
+  const rs = $('[data-restore]', root);
+  if (rs) rs.onclick = async () => {
+    if (!(await confirmDialog(`Restore this work to ${STATUS_LONG[existing.cancel?.from || 'estimate']}?${existing.cancel?.from === 'scheduled' && existing.startDate ? ` It takes back its slot on ${fmtDate(existing.startDate)}.` : ''}`))) return;
+    await restoreWork(existing.id); toast('Work restored'); renderWorkForm(root, id);
+  };
 
   // ---- chips ----
   $$('.chips .chip', root).forEach(ch => ch.onclick = () => { ch.classList.toggle('on'); ch.setAttribute('aria-pressed', ch.classList.contains('on')); });
@@ -400,14 +529,19 @@ export async function renderWorkForm(root, id) {
   for (const kind of ['ref', 'final']) {
     const box = $(`[data-img="${kind}"]`, root), sq = $('[data-drop]', box), rm = $('[data-rm-img]', box);
     const label = kind === 'final' ? 'Finished tattoo photo' : 'Client’s reference design';
+    const vb = $('[data-view-img]', box);
+    let fullSrc = null;
     const setImg = (full, th) => {
-      imgs[kind] = full; thumbs[kind] = th;
+      imgs[kind] = full; thumbs[kind] = th; fullSrc = full || null;
       sq.innerHTML = th ? `<img src="${full || th}" alt="">` : `<span>${icon('image', 26)}<br>${label}</span>`;
-      rm.hidden = !th; $('[data-up-label]', box).textContent = th ? 'Replace photo' : 'Upload photo';
+      rm.hidden = !th; vb.hidden = !th; $('[data-up-label]', box).textContent = th ? 'Replace photo' : 'Upload photo';
     };
+    const openFull = () => { const src = fullSrc || sq.querySelector('img')?.getAttribute('src'); if (src) viewImage(src, label); };
+    vb.onclick = openFull;
+    sq.onclick = () => { if (thumbs[kind]) openFull(); };
     const takeFile = async f => {
       if (!f || !f.type.startsWith('image/')) return;
-      const r = await cropImage(f, { square: true });
+      const r = await cropImage(f, { title: kind === 'final' ? 'Crop finished tattoo photo' : 'Crop reference image' });
       if (r) setImg(r.full, r.thumb);
     };
     $('[data-file]', box).onchange = e => { takeFile(e.target.files[0]); e.target.value = ''; };
@@ -415,20 +549,19 @@ export async function renderWorkForm(root, id) {
     sq.ondragover = e => { e.preventDefault(); sq.classList.add('drag'); };
     sq.ondragleave = () => sq.classList.remove('drag');
     sq.ondrop = e => { e.preventDefault(); sq.classList.remove('drag'); takeFile(e.dataTransfer.files[0]); };
-    if (existing && thumbs[kind]) getImage(existing.id, kind).then(full => { if (full && imgs[kind] === undefined) sq.querySelector('img')?.setAttribute('src', full); });
+    if (existing && thumbs[kind]) getImage(existing.id, kind).then(full => { if (full && imgs[kind] === undefined) { fullSrc = full; sq.querySelector('img')?.setAttribute('src', full); } });
   }
 
   // ---- save ----
   const chosenIds = sel => $$(`${sel} .chip.on`, root).map(c => c.dataset.id);
   const submit = async send => {
-    const st = stage(), idx = STATUSES.indexOf(st), b = billNow();
+    const st = isCancelled ? (existing.cancel?.from || 'estimate') : stage(), idx = STATUSES.indexOf(st), b = billNow();
     let startDate = el('startDate').value;
     if (st === 'completed' && !startDate) { startDate = todayISO(); el('startDate').value = startDate; el('endDate').value = startDate; }
-    const advAmt = idx >= 1 ? advNow() : 0;
-    const advPay = advAmt > 0 ? [{ id: advList[0]?.id, amount: advAmt, mode: el('advMode').value, date: el('advDate').value || todayISO(), type: 'advance' }] : [];
-    // estimates keep any money already taken as an advance
-    const keepAdv = idx === 0 ? advList : advPay;
-    const finalPays = idx === 2 ? splits.filter(p => +p.amount > 0).map(p => ({ ...p, amount: +p.amount, type: 'payment' })) : finalPayments(v);
+    // saved entries are kept exactly as they are; new entries are added for the active stage
+    const fresh = (list, type) => list.filter(p => +p.amount > 0).map(p => ({ amount: Math.round(+p.amount), mode: p.mode, date: p.date || todayISO(), type }));
+    const keepAdv = [...savedAdv(), ...(idx >= 1 ? fresh(advDrafts, 'advance') : [])];
+    const finalPays = [...savedFinal(), ...(idx === 2 ? fresh(splits, 'payment') : [])];
     const d = {
       clientId: el('clientId').value, status: st, category: el('category').value === '__new' ? '' : el('category').value,
       description: el('description').value.trim(), estHours: el('estHours').value ? +el('estHours').value : '', estCharge: +el('estCharge').value || 0,
@@ -443,7 +576,6 @@ export async function renderWorkForm(root, id) {
     const errs = {
       clientId: d.clientId && getClient(d.clientId) ? '' : 'Choose a registered client from the list',
       startDate: st === 'scheduled' && !d.startDate ? 'A booking needs a start date' : '',
-      advAmount: idx >= 1 && el('hasAdvance').checked && !(advAmt > 0) ? 'Enter the advance amount, or switch it off' : '',
       discount: idx === 2 && b.disc > b.charge ? 'Discount is more than the service charge' : '',
       charge: idx === 2 && b.bal < 0 ? `Payments are ${money(-b.bal)} more than the bill` : '',
       actM: (+el('actM').value || 0) > 59 ? 'Minutes must be 0–59' : '',
@@ -455,8 +587,12 @@ export async function renderWorkForm(root, id) {
     }
     const btns = $$('.form-bar button', root); btns.forEach(x => x.disabled = true);
     try {
-      const rec = await saveWork({ ...(existing || {}), ...d }, imgs);
-      toast(`${existing ? 'Saved' : 'Added'} as ${STATUS_LONG[st]}${st === 'completed' ? ' · payments synced' : ''}`);
+      // a booked slot only moves through Reschedule
+      if (locked && st !== 'estimate') Object.assign(d, { startDate: existing.startDate, endDate: existing.endDate, startTime: existing.startTime, endTime: existing.endTime });
+      if (isCancelled) d.status = 'cancelled';
+      // start from the stored record so a payment voided on this screen stays voided
+      const rec = await saveWork({ ...((existing && getWork(existing.id)) || existing || {}), ...d }, imgs);
+      toast(`${existing ? 'Saved' : 'Added'} as ${STATUS_LONG[d.status]}${d.status === 'completed' ? ' · payments synced' : ''}`);
       location.hash = '#/works';
       if (send) setTimeout(() => openWhatsApp(rec, { onDone: () => window.dispatchEvent(new HashChangeEvent('hashchange')) }), 60);
     } catch (e) {

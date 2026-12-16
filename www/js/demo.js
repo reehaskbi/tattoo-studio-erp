@@ -74,7 +74,7 @@ export async function loadDemo(progress = () => {}) {
     const nd = [...new Set([pick(needles).id, pick(needles).id])], cd = [...new Set(cols.map(c => c.id))];
     const startTime = start ? pick(['10:00', '10:30', '11:00', '14:00', '15:30']) : '';
     const w = {
-      id: uid(), v: 4, clientId: cl.id, status, category, description: pick(DESIGNS[category]),
+      id: uid(), v: 6, clientId: cl.id, status, category, description: pick(DESIGNS[category]),
       startDate: start, endDate: start ? addDaysISO(start, days - 1) : '', startTime, endTime: '',
       estHours: est, estCharge, actualMins: status === 'completed' ? Math.round(est * 60 * (0.85 + rnd() * 0.35) / 5) * 5 : '',
       estNeedles: nd, estColours: cd, needles: status === 'completed' ? nd : [], colours: status === 'completed' ? cd : [],
@@ -85,7 +85,7 @@ export async function loadDemo(progress = () => {}) {
     // about a third of bookings took an advance
     if (status !== 'estimate' && start && rnd() < .55) {
       const paidOn = addDaysISO(start, -between(3, 12));
-      w.payments.push({ id: uid(), date: paidOn < t ? paidOn : t, amount: Math.round(estCharge * .3 / 100) * 100, mode: pick(['GPAY', 'GPAY', 'CASH']), type: 'advance' });
+      w.payments.push({ id: uid(), date: paidOn < t ? paidOn : t, amount: Math.round(estCharge * .3 / 100) * 100, mode: pick(['UPI', 'UPI', 'CASH']), type: 'advance' });
     }
     if (status === 'scheduled' && rnd() < .25) {
       const was = addDaysISO(start, -between(2, 6));
@@ -97,8 +97,8 @@ export async function loadDemo(progress = () => {}) {
       const net = w.charge - w.discount, adv = w.payments.reduce((s, p) => s + p.amount, 0);
       const bal = w.endDate >= addDaysISO(t, -40) && rnd() < .5 ? pick([500, 1000, 1500, 2000]) : 0;
       let rest = Math.max(0, net - adv - bal);
-      if (rest > 2000 && rnd() < .4) { const g = Math.round(rest * .4 / 100) * 100; w.payments.push({ id: uid(), date: w.endDate, amount: g, mode: 'GPAY', type: 'payment' }); rest -= g; w.payments.push({ id: uid(), date: w.endDate, amount: rest, mode: 'CASH', type: 'payment' }); }
-      else if (rest) w.payments.push({ id: uid(), date: w.endDate, amount: rest, mode: pick(['GPAY', 'GPAY', 'CASH', 'EMI']), type: 'payment' });
+      if (rest > 2000 && rnd() < .4) { const g = Math.round(rest * .4 / 100) * 100; w.payments.push({ id: uid(), date: w.endDate, amount: g, mode: 'UPI', type: 'payment' }); rest -= g; w.payments.push({ id: uid(), date: w.endDate, amount: rest, mode: 'CASH', type: 'payment' }); }
+      else if (rest) w.payments.push({ id: uid(), date: w.endDate, amount: rest, mode: pick(['UPI', 'UPI', 'CASH', 'Account Transfer']), type: 'payment' });
       if (bal) w.balanceDueDate = addDaysISO(w.endDate, between(10, 35));
       w.completedAt = new Date(w.endDate + 'T18:00').toISOString();
     }
@@ -126,20 +126,20 @@ export async function loadDemo(progress = () => {}) {
     const first = new Date(d0.getFullYear(), d0.getMonth() - m, 1);
     const day = n => isoOf(new Date(first.getFullYear(), first.getMonth(), n));
     const ym = day(1).slice(0, 7);
-    if (m > 0 || d0.getDate() >= 5) expenses.push({ id: uid(), v: 2, title: `${mName(first)} shop rent`, category: EXP.rent, amount: 15000, date: day(5), rentMonth: ym, mode: pick(['GPAY', 'Bank']), demo: true, createdAt: now });
+    if (m > 0 || d0.getDate() >= 5) expenses.push({ id: uid(), v: 4, title: `${mName(first)} shop rent`, category: EXP.rent, amount: 15000, date: day(5), rentMonth: ym, mode: pick(['UPI', 'Account Transfer']), demo: true, createdAt: now });
     if (first.getMonth() % 2 === 0 && (m > 0 || d0.getDate() >= 12)) {
       const pf = isoOf(new Date(first.getFullYear(), first.getMonth() - 2, 10)), pt = isoOf(new Date(first.getFullYear(), first.getMonth(), 9));
-      expenses.push({ id: uid(), v: 2, title: 'KSEB studio bill', category: EXP.elec, amount: between(5200, 8400), date: day(12), periodFrom: pf, periodTo: pt, consumerNo: `Consumer No. 1155${String(4400 + m).padStart(5, '0')}`, demo: true, createdAt: now });
+      expenses.push({ id: uid(), v: 4, title: 'KSEB studio bill', category: EXP.elec, amount: between(5200, 8400), date: day(12), periodFrom: pf, periodTo: pt, consumerNo: `Consumer No. 1155${String(4400 + m).padStart(5, '0')}`, demo: true, createdAt: now });
     }
     if (rnd() < .6 && (m > 0 || d0.getDate() >= 18)) {
       const it = rnd() < .6 ? pick(needles) : pick(inks), qty = it.category === 'Needles' ? pick([10, 20, 20, 50]) : pick([1, 2, 3]);
-      expenses.push({ id: uid(), v: 2, title: `${it.name} restock`, category: EXP.stock, stockType: it.category === 'Needles' ? 'Needle' : 'Colour', itemId: it.id, qty, amount: it.category === 'Needles' ? qty * pick([45, 55, 60]) : qty * pick([1400, 1800]), date: day(18), supplier: pick(['Falcon Tattoo Supplies', 'InkHub India', 'Kochi Tattoo Depot']), stockSync: { itemId: it.id, qty }, demo: true, createdAt: now });
+      expenses.push({ id: uid(), v: 4, title: `${it.name} restock`, category: EXP.stock, stockType: it.category === 'Needles' ? 'Needle' : 'Colour', itemId: it.id, qty, amount: it.category === 'Needles' ? qty * pick([45, 55, 60]) : qty * pick([1400, 1800]), date: day(18), supplier: pick(['Falcon Tattoo Supplies', 'InkHub India', 'Kochi Tattoo Depot']), stockSync: { itemId: it.id, qty }, demo: true, createdAt: now });
     }
-    if (rnd() < .5 && (m > 0 || d0.getDate() >= 22)) expenses.push({ id: uid(), v: 2, title: pick(['Gloves, wrap & green soap', 'Stencil paper & ink caps']), category: EXP.stock, stockType: 'General Consumable', amount: between(1200, 3200), date: day(22), supplier: 'Medical store', demo: true, createdAt: now });
-    if (m % 3 === 1) expenses.push({ id: uid(), v: 2, title: 'Machine service', category: 'Maintenance', amount: between(800, 2500), date: day(25), note: 'Rotary pen service', fields: [{ label: 'Receipt No', value: `SV-${between(100, 999)}` }], demo: true, createdAt: now });
+    if (rnd() < .5 && (m > 0 || d0.getDate() >= 22)) expenses.push({ id: uid(), v: 4, title: pick(['Gloves, wrap & green soap', 'Stencil paper & ink caps']), category: EXP.stock, stockType: 'General Consumable', amount: between(1200, 3200), date: day(22), supplier: 'Medical store', demo: true, createdAt: now });
+    if (m % 3 === 1) expenses.push({ id: uid(), v: 4, title: 'Machine service', category: 'Maintenance', amount: between(800, 2500), date: day(25), note: 'Rotary pen service', fields: [{ label: 'Receipt No', value: `SV-${between(100, 999)}` }], demo: true, createdAt: now });
   }
-  expenses.push({ id: uid(), v: 2, title: 'Bio-waste pickup', category: 'Other', amount: 1200, date: addDaysISO(t, -between(2, 10)), note: 'Monthly sharps disposal', fields: [{ label: 'Receipt No', value: 'WM-402' }, { label: 'Billing Cycle', value: 'Monthly' }], demo: true, createdAt: now });
-  expenses.push({ id: uid(), v: 2, title: 'Instagram promotion', category: 'Other', amount: 2499, date: addDaysISO(t, -between(2, 10)), note: 'Healed-work reel boost', fields: [], demo: true, createdAt: now });
+  expenses.push({ id: uid(), v: 4, title: 'Bio-waste pickup', category: 'Other', amount: 1200, date: addDaysISO(t, -between(2, 10)), note: 'Monthly sharps disposal', fields: [{ label: 'Receipt No', value: 'WM-402' }, { label: 'Billing Cycle', value: 'Monthly' }], demo: true, createdAt: now });
+  expenses.push({ id: uid(), v: 4, title: 'Instagram promotion', category: 'Other', amount: 2499, date: addDaysISO(t, -between(2, 10)), note: 'Healed-work reel boost', fields: [], demo: true, createdAt: now });
 
   await db.bulkPut('inventory', items);
   await db.bulkPut('clients', clients);

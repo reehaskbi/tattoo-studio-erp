@@ -2,7 +2,7 @@
 // Always uses the light studio palette, whatever theme the app is in.
 import {
   state, getClient, clientName, getItem, paidOf, advanceOf, finalPayments, balanceOf, billedOn, workTitle, workEnd, workDays,
-  fmtHours, fmtMins, studioAddressLines, addDaysISO, todayISO, slotEnd,
+  fmtHours, fmtMins, studioAddressLines, addDaysISO, todayISO, slotEnd, normalizeMode,
 } from './store.js';
 import { money, fmtDate, fmtTime, logoSrc } from './ui.js';
 import { A4, pagesToPdf } from './pdf.js';
@@ -377,7 +377,7 @@ export async function renderBooking(w) {
   const rest = Math.max(0, (+w.estCharge || 0) - adv);
   if (adv > 0) {
     summaryPair(sh,
-      { title: 'Advance received', items: advs.map(p => [`${p.mode} · ${fmtDate(p.date)}`, money(p.amount)]),
+      { title: 'Advance received', items: advs.map(p => [`${normalizeMode(p.mode)} · ${fmtDate(p.date)}`, money(p.amount)]),
         text: [{ s: `The advance is adjusted against your final bill. The remaining ${money(rest)} (estimated) is payable on the day of the session.` }, ...upiLine(s, 'the balance')] },
       { rows: [['Estimated charge', money(w.estCharge)], ['Advance paid', '− ' + money(adv)]], totalLabel: 'BALANCE AT SESSION', total: money(rest) });
   } else {
@@ -393,10 +393,10 @@ export async function renderBooking(w) {
 }
 
 // ---------------- invoice ----------------
-/** "GPAY: ₹1,000 | CASH: ₹2,500" */
+/** "UPI: ₹1,000 | CASH: ₹2,500" */
 export function modeSplit(w) {
   const t = {};
-  for (const p of w.payments || []) if (+p.amount) t[p.mode] = (t[p.mode] || 0) + (p.type === 'refund' ? -1 : 1) * +p.amount;
+  for (const p of w.payments || []) if (+p.amount) t[normalizeMode(p.mode)] = (t[normalizeMode(p.mode)] || 0) + (p.type === 'refund' ? -1 : 1) * +p.amount;
   return Object.entries(t).filter(([, v]) => v).map(([k, v]) => `${k}: ${money(v)}`).join(' | ');
 }
 
@@ -408,7 +408,7 @@ export async function renderInvoice(w) {
   const split = modeSplit(w);
   await masthead(sh, {
     kind: 'INVOICE',
-    meta: [['Invoice No.', w.invoiceNo || '—'], ['Billing date', fmtDate(billed)], ['Paid via', [...new Set((w.payments || []).map(p => p.mode))].join(' + ') || '—']],
+    meta: [['Invoice No.', w.invoiceNo || '—'], ['Billing date', fmtDate(billed)], ['Paid via', [...new Set((w.payments || []).map(p => normalizeMode(p.mode)))].join(' + ') || '—']],
     stamp: bal ? { text: 'BALANCE DUE', color: C.amber, soft: C.amberSoft } : { text: 'PAID IN FULL', color: C.emerald, soft: C.emeraldSoft },
   });
   cards(sh,
@@ -436,8 +436,8 @@ export async function renderInvoice(w) {
   const sumW = 252, sx = W - M - sumW, pw = sx - M - 16;
   const rows = [['Total service charge', money(w.charge), '']];
   if (+w.discount > 0) rows.push(['Discount', '− ' + money(w.discount), '']);
-  if (adv > 0) rows.push(['Advance paid', '− ' + money(adv), (w.payments || []).filter(p => p.type === 'advance').map(p => `${p.mode} · ${fmtDate(p.date)}`).join(', ')]);
-  for (const p of finalPayments(w)) rows.push([`Payment · ${p.mode}`, (p.type === 'refund' ? '+ ' : '− ') + money(p.amount), fmtDate(p.date)]);
+  if (adv > 0) rows.push(['Advance paid', '− ' + money(adv), (w.payments || []).filter(p => p.type === 'advance').map(p => `${normalizeMode(p.mode)} · ${fmtDate(p.date)}`).join(', ')]);
+  for (const p of finalPayments(w)) rows.push([`Payment · ${normalizeMode(p.mode)}`, (p.type === 'refund' ? '+ ' : '− ') + money(p.amount), fmtDate(p.date)]);
   const pay = [];
   if (split) pay.push(['Payment split', split]);
   pay.push(['Total paid', money(paid)]);
@@ -479,6 +479,83 @@ export async function renderInvoice(w) {
   closing(sh, s.invoiceClosingTitle, s.invoiceClosingNote, { signatory: `${s.ownerName ? s.ownerName + ', ' : ''}${s.studioName}` });
   pageFooters(sh, w);
   return sh.pages;
+}
+
+// ---------------- transaction log report ----------------
+/** Cut text to fit a column, with an ellipsis. */
+function fit(ctx, t, maxW, opts) {
+  font(ctx, opts.size || 9, opts.weight || 400);
+  t = String(t ?? '');
+  if (ctx.measureText(t).width <= maxW) return t;
+  while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+  return t + '…';
+}
+
+/**
+ * A4 report of the (filtered) transaction log.
+ * d: { rows: [{ date, client, work, ref, stage, mode, signed }], from, to, periodLabel, filters: [[label, value]], byMode: [[mode, amount, count]] }
+ */
+export async function renderTxReport(d) {
+  await fontsReady();
+  const s = state.settings, total = d.rows.reduce((a, r) => a + r.signed, 0);
+  const period = d.from === d.to ? fmtDate(d.from) : `${fmtDate(d.from)} – ${fmtDate(d.to)}`;
+  const sh = new Sheet({ studio: s.studioName, kind: 'Transaction log', no: period });
+  await masthead(sh, {
+    kind: 'TRANSACTION LOG',
+    meta: [['Period', period], ['Generated', fmtDate(todayISO())], ['Entries', String(d.rows.length)]],
+  });
+
+  // filter summary + totals by mode
+  cards(sh,
+    { title: 'Report filters', lines: d.filters.map(([k, v]) => ({ k, v })) },
+    { title: 'Collected by mode', lines: d.byMode.map(([mo, amt, n]) => ({ k: `${mo} (${n})`, v: money(amt) })) });
+
+  // table
+  const cols = { date: M, client: M + 64, work: M + 186, stage: M + 318, mode: M + 402, amt: W - M };
+  const widths = { client: 116, work: 126, stage: 80, mode: 70 };
+  const header = () => {
+    const ctx = sh.ctx;
+    hline(ctx, M, W - M, sh.y + 8, C.ink, 0.9);
+    const h = (t, x, align = 'left') => txt(ctx, t, x, sh.y + 3, { size: 6.8, weight: 700, color: C.muted, ls: 1, align });
+    h('DATE', cols.date); h('CLIENT', cols.client); h('WORK', cols.work); h('STAGE', cols.stage); h('MODE', cols.mode); h('AMOUNT', cols.amt, 'right');
+    sh.y += 22;
+  };
+  let ctx = sh.ensure(60);
+  label(ctx, 'Transactions', M, sh.y); sh.y += 14;
+  header();
+  const ROW = 24;
+  d.rows.forEach((r, i) => {
+    if (sh.y + ROW > H - M - FOOT - 4) { sh.add(); header(); }
+    ctx = sh.ctx;
+    if (i % 2 === 1) { ctx.fillStyle = C.stone; ctx.fillRect(M, sh.y - 12, W - 2 * M, ROW - 2); }
+    txt(ctx, fmtDate(r.date), cols.date + 2, sh.y, { size: 8.2, color: C.ink2 });
+    txt(ctx, fit(ctx, r.client, widths.client - 8, { size: 8.4, weight: 600 }), cols.client, sh.y, { size: 8.4, weight: 600 });
+    txt(ctx, fit(ctx, r.work, widths.work - 8, { size: 8.2 }), cols.work, sh.y, { size: 8.2, color: C.ink2 });
+    if (r.ref) txt(ctx, fit(ctx, r.ref, widths.work - 8, { size: 6.8 }), cols.work, sh.y + 8.5, { size: 6.8, color: C.faint });
+    txt(ctx, r.stage, cols.stage, sh.y, { size: 8, weight: 600, color: r.stage === 'Advance' ? '#3B6FB6' : r.stage === 'Refund' ? C.amber : C.emerald });
+    txt(ctx, r.mode, cols.mode, sh.y, { size: 8, color: C.ink2 });
+    txt(ctx, `${r.signed < 0 ? '− ' : ''}${money(Math.abs(r.signed))}`, cols.amt - 2, sh.y, { size: 8.8, weight: 600, align: 'right' });
+    sh.y += ROW;
+  });
+  if (!d.rows.length) { txt(ctx, 'No transactions match these filters.', M, sh.y + 4, { size: 9, color: C.muted }); sh.y += 24; }
+  hline(sh.ctx, M, W - M, sh.y - 10);
+
+  // grand total
+  ctx = sh.ensure(70);
+  const bw = 250, bx = W - M - bw, by = sh.y + 6;
+  box(ctx, bx, by, bw, 48, { fill: C.ink, r: 9 });
+  txt(ctx, 'GRAND TOTAL COLLECTED', bx + 16, by + 20, { size: 7, weight: 700, color: '#D9C2B0', ls: 1.4 });
+  txt(ctx, `${d.rows.length} transaction${d.rows.length === 1 ? '' : 's'}`, bx + 16, by + 34, { size: 7.6, color: '#D6CFC9' });
+  txt(ctx, money(total), bx + bw - 16, by + 32, { size: 19, weight: 700, color: '#fff', align: 'right' });
+  wrap(ctx, 'Amounts are payments recorded in the app for the period and filters shown. Refunds are subtracted.', bx - M - 20, { size: 7.4 })
+    .forEach((l, i) => txt(ctx, l, M, by + 20 + i * 10, { size: 7.4, color: C.muted }));
+  sh.y = by + 64;
+
+  pageFooters(sh, { demo: d.rows.some(r => r.demo) });
+  const pages = sh.pages;
+  const name = `Transaction-Log_${d.from}_to_${d.to}.pdf`;
+  const blob = await pagesToPdf(pages, { title: `${s.studioName} Transaction Log ${period}`, author: s.studioName });
+  return { pages, blob, name, total };
 }
 
 let fontsLoaded = null;

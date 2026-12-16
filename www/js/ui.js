@@ -173,8 +173,8 @@ export const initials = name => String(name || '?').trim().split(/\s+/).slice(0,
 export function avatar(name, colour = '', size = 32) {
   return `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.36)}px;${colour ? `background:${esc(colour)};color:#fff;border-color:transparent` : ''}">${esc(initials(name))}</span>`;
 }
-const STATUS_CLASS = { estimate: 'st-est', scheduled: 'st-sched', completed: 'st-done' };
-const STATUS_TEXT = { estimate: 'Estimate', scheduled: 'Scheduled', completed: 'Completed' };
+const STATUS_CLASS = { estimate: 'st-est', scheduled: 'st-sched', completed: 'st-done', cancelled: 'st-cancel' };
+const STATUS_TEXT = { estimate: 'Estimate', scheduled: 'Scheduled', completed: 'Completed', cancelled: 'Cancelled' };
 export const statusPill = s => `<span class="pill ${STATUS_CLASS[s] || ''}"><i></i>${esc(STATUS_TEXT[s] || s || '—')}</span>`;
 export const demoTag = r => r && r.demo ? '<span class="tag-demo" title="Demonstration record, not a real transaction">Demo</span>' : '';
 

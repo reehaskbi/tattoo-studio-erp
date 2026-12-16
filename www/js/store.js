@@ -42,11 +42,20 @@ export const DEFAULT_SETTINGS = {
 /** Settings that belong to this device only and never go into a backup. */
 export const DEVICE_ONLY_SETTINGS = ['lastBackup', 'pinHash', 'pinSalt', 'pinLength'];
 
+/** The three workflow stages. A work can also be 'cancelled' (from Estimate or Scheduled); see cancelWork. */
 export const STATUSES = ['estimate', 'scheduled', 'completed'];
-export const STATUS_LABEL = { estimate: 'Estimate', scheduled: 'Scheduled', completed: 'Completed' };
-export const STATUS_LONG = { estimate: 'Enquiry / Estimate', scheduled: 'Scheduled', completed: 'Completed' };
-export const PAYMENT_MODES = ['GPAY', 'CASH', 'EMI'];
-export const RENT_MODES = ['GPAY', 'CASH', 'Bank'];
+export const STATUS_LABEL = { estimate: 'Estimate', scheduled: 'Scheduled', completed: 'Completed', cancelled: 'Cancelled' };
+export const STATUS_LONG = { estimate: 'Enquiry / Estimate', scheduled: 'Scheduled', completed: 'Completed', cancelled: 'Cancelled' };
+export const CANCEL_BY = { party: 'Cancelled by Party (Client)', owner: 'Cancelled by Owner (Studio)' };
+export const CANCEL_SHORT = { party: 'Party', owner: 'Owner' };
+export const PAYMENT_MODES = ['UPI', 'CASH', 'Account Transfer'];
+/** Expenses use the same three modes as client payments. */
+export const RENT_MODES = PAYMENT_MODES;
+/** Older mode names → current ones. GPAY / UPI / GPAY (and other UPI apps) become UPI; EMI and Bank become Account Transfer. */
+export const normalizeMode = m => PAYMENT_MODES.includes(m) ? m
+  : ['CASH', 'CARD'].includes(String(m || '').toUpperCase()) ? 'CASH'
+  : ['EMI', 'BANK', 'ACCOUNT TRANSFER', 'NEFT', 'IMPS'].includes(String(m || '').toUpperCase()) ? 'Account Transfer'
+  : 'UPI';
 /** Expense categories with their own form and summary card. They cannot be removed. */
 export const EXP = { elec: 'Electricity Bill', rent: 'Studio Rent', stock: 'Consumables & Stock' };
 export const STOCK_TYPES = ['Needle', 'Colour', 'General Consumable'];
@@ -81,7 +90,7 @@ export async function removeMasterValue(key, value) {
   if (next.length) await saveSetting(key, next);
 }
 
-const SCHEMA = 4;
+const SCHEMA = 6;
 const byCreatedDesc = (a, b) => (b.createdAt || '').localeCompare(a.createdAt || '');
 const byName = (a, b) => (a.name || '').localeCompare(b.name || '', undefined, { numeric: true });
 const now = () => new Date().toISOString();
@@ -124,9 +133,10 @@ async function migrate() {
   if (colours.length) await db.clear('colours');
 
   const STATUS = { Consultation: 'estimate', 'Design Pending': 'estimate', Pending: 'estimate', Cancelled: 'estimate', Scheduled: 'scheduled', Booked: 'scheduled', 'In Progress': 'scheduled', Completed: 'completed' };
-  const MODE = m => m === 'EMI' ? 'EMI' : (m === 'CASH' || m === 'CARD' || m === 'BANK') ? 'CASH' : 'GPAY';
+  const MODE = m => (m === 'CASH' || m === 'CARD' || m === 'BANK') ? 'CASH' : normalizeMode(m);
   for (const w of state.works.filter(w => w.v !== SCHEMA)) {
     let rec = { ...w };
+    if ((+rec.v || 0) < 4) {
     if (rec.v !== 3) { // multi-artist version → v3
       const payments = Array.isArray(w.payments) ? w.payments
         : (+w.paidAmount ? [{ id: uid(), date: w.startDate || (w.createdAt || now()).slice(0, 10), amount: +w.paidAmount, mode: w.paymentMode || 'CASH', type: 'payment' }] : []);
@@ -140,7 +150,7 @@ async function migrate() {
         needles: [...new Set(qtyIds)].filter(id => getItem(id)?.category === 'Needles'),
         colours: (w.colours || []).filter(id => getItem(id)),
         payments,
-        paymentMode: PAYMENT_MODES.includes(w.paymentMode) ? w.paymentMode : MODE(payments.at(-1)?.mode),
+        paymentMode: MODE(w.paymentMode || payments.at(-1)?.mode),
         invoiceNo: w.invoiceNo || w.receiptNo || '',
         note: [w.note || w.notes || '', w.status === 'Cancelled' ? '(Marked cancelled in an earlier version)' : ''].filter(Boolean).join('\n'),
         description: [w.projectName, w.description, w.placement ? `Placement: ${w.placement}` : ''].filter(Boolean).join(' — '),
@@ -149,7 +159,7 @@ async function migrate() {
       for (const k of ['serviceCharge', 'duration', 'itemQty', 'needleQty', 'slot', 'artistId', 'gallery', 'receiptNo', 'notes', 'projectName', 'placement', 'paidAmount', 'balance']) delete rec[k];
     }
     // v3 → v4
-    const raw = (rec.payments || []).map(p => ({ id: p.id || uid(), date: p.date || (rec.createdAt || now()).slice(0, 10), amount: Math.abs(+p.amount || 0), mode: PAYMENT_MODES.includes(p.mode) ? p.mode : MODE(p.mode), type: p.type || 'payment' }));
+    const raw = (rec.payments || []).map(p => ({ id: p.id || uid(), date: p.date || (rec.createdAt || now()).slice(0, 10), amount: Math.abs(+p.amount || 0), mode: MODE(p.mode), type: p.type || 'payment' }));
     const isAdvance = p => rec.status !== 'completed' || (rec.startDate && p.date < rec.startDate);
     let pays = raw.map(p => p.type === 'refund' ? p : { ...p, type: isAdvance(p) ? 'advance' : 'payment' });
     if (pays.some(p => p.type === 'refund')) { // fold corrections into one final entry
@@ -171,12 +181,17 @@ async function migrate() {
       balanceDueDate: rec.balanceDueDate || '',
     };
     delete rec.paid; delete rec.paymentMode;
+    }
+    // v4 → v6: payment modes are UPI, CASH and Account Transfer (EMI removed, GPAY labels folded into UPI)
+    rec = { ...rec, v: SCHEMA, payments: (rec.payments || []).map(p => ({ ...p, mode: normalizeMode(p.mode) })) };
+    if (rec.voidedPayments) rec.voidedPayments = rec.voidedPayments.map(p => ({ ...p, mode: normalizeMode(p.mode) }));
     await db.put('works', rec);
     Object.keys(w).forEach(k => delete w[k]); Object.assign(w, rec);
   }
 
-  for (const e of state.expenses.filter(e => !e.v)) {
-    const rec = { ...e, v: 2 };
+  for (const e of state.expenses.filter(e => (+e.v || 0) < 4)) {
+    const rec = { ...e, v: 4 };
+    if (rec.mode) rec.mode = normalizeMode(rec.mode);
     if (rec.category === 'Consumables / Maintenance') { rec.category = EXP.stock; rec.stockType = 'General Consumable'; }
     rec.title ||= rec.category === EXP.elec ? 'Electricity bill' : rec.category === EXP.rent ? 'Studio rent' : (rec.note || rec.category);
     if (rec.category === EXP.rent && !rec.rentMonth) rec.rentMonth = (rec.date || todayISO()).slice(0, 7);
@@ -261,7 +276,7 @@ export function slotEnd(w) {
 export async function saveWork(work, images = {}) {
   const prev = work.id ? getWork(work.id) : null;
   const base = { needles: [], colours: [], estNeedles: [], estColours: [], reschedules: [], ...work, v: SCHEMA };
-  base.payments = (base.payments || []).filter(p => +p.amount > 0).map(p => ({ id: p.id || uid(), date: p.date || todayISO(), amount: Math.round(+p.amount), mode: p.mode || 'CASH', type: p.type || 'payment' }));
+  base.payments = (base.payments || []).filter(p => +p.amount > 0).map(p => ({ id: p.id || uid(), date: p.date || todayISO(), amount: Math.round(+p.amount), mode: normalizeMode(p.mode || 'CASH'), type: p.type || 'payment' }));
   base.charge = Math.max(0, Math.round(+base.charge || 0));
   base.estCharge = Math.max(0, Math.round(+base.estCharge || 0));
   base.discount = Math.max(0, Math.round(+base.discount || 0));
@@ -311,6 +326,51 @@ export async function rescheduleWork(id, { startDate, endDate, startTime, endTim
   return saveWork({ ...w, startDate, endDate: endDate && endDate >= startDate ? endDate : startDate, startTime, endTime, reschedules: hist });
 }
 
+/**
+ * Cancel an Estimate or Scheduled work. The booked slot is released (cancelled works never
+ * count on the calendar); the old dates stay on the record for history.
+ * by: 'party' (client) or 'owner' (studio).
+ */
+export async function cancelWork(id, { by, note }) {
+  const w = getWork(id);
+  if (!w || !['estimate', 'scheduled'].includes(w.status)) return w;
+  return saveWork({ ...w, status: 'cancelled', cancel: { by: by === 'owner' ? 'owner' : 'party', note: note || '', at: now(), from: w.status } });
+}
+/** Undo a cancellation: the work goes back to the stage it was cancelled from. */
+export async function restoreWork(id) {
+  const w = getWork(id);
+  if (!w || w.status !== 'cancelled') return w;
+  const { cancel, ...rest } = w;
+  return saveWork({ ...rest, status: cancel?.from || 'estimate', cancelHistory: [...(w.cancelHistory || []), { ...cancel, restoredAt: now() }] });
+}
+export const cancelBadge = w => w.status === 'cancelled' ? `Cancelled (${CANCEL_SHORT[w.cancel?.by] || 'Party'})` : '';
+
+/**
+ * What a payment was for: 'Advance' (at booking), 'Final' (on the bill date), 'Balance Collection'
+ * (collected after the bill date against a pending balance) or 'Refund'.
+ */
+export function payStage(p, w) {
+  if (p.type === 'advance') return 'Advance';
+  if (p.type === 'refund') return 'Refund';
+  return w && w.status === 'completed' && p.date > billedOn(w) ? 'Balance Collection' : 'Final';
+}
+export const PAY_STAGES = ['Advance', 'Final', 'Balance Collection'];
+
+/**
+ * Void a saved payment. Saved payments are never edited in place; a wrong entry is removed here
+ * with a reason, and kept in work.voidedPayments so the change can be traced later.
+ */
+export async function voidPayment(workId, paymentId, reason) {
+  const w = getWork(workId);
+  const p = (w?.payments || []).find(x => x.id === paymentId);
+  if (!p) return w;
+  return saveWork({
+    ...w,
+    payments: w.payments.filter(x => x.id !== paymentId),
+    voidedPayments: [...(w.voidedPayments || []), { ...p, stage: payStage(p, w), voidedAt: now(), reason: String(reason || '').trim() }],
+  });
+}
+
 /** Record a payment against a work's balance (Reports → Record payment). */
 export async function addPayment(id, { amount, mode, date }) {
   const w = getWork(id);
@@ -327,7 +387,7 @@ export function studioAddressLines() {
 }
 
 /** Document kind for each stage. */
-export const DOC_FOR = { estimate: 'estimate', scheduled: 'booking', completed: 'invoice' };
+export const DOC_FOR = { estimate: 'estimate', scheduled: 'booking', completed: 'invoice', cancelled: 'estimate' };
 const DOC_NUM = {
   estimate: { field: 'estimateNo', date: 'estimateDate', seq: 'estimateSeq', prefix: 'EST-' },
   booking: { field: 'bookingNo', date: 'bookingDate', seq: 'bookingSeq', prefix: 'BKG-' },
@@ -363,10 +423,28 @@ export const pendingWorks = () => state.works.filter(w => balanceOf(w) > 0)
 export const expensesBetween = (from, to, cat) => state.expenses.filter(e => e.date >= from && e.date <= to && (!cat || e.category === cat)).reduce((s, e) => s + (+e.amount || 0), 0);
 export const monthRange = (y, m) => [isoOf(new Date(y, m, 1)), isoOf(new Date(y, m + 1, 0))];
 
+/**
+ * Enquiry → booking → completion funnel for works created (enquired) in the period,
+ * each counted at the stage it is at now.
+ */
+export function funnelBetween(from, to) {
+  const ws = state.works.filter(w => { const d = (w.createdAt || '').slice(0, 10); return d >= from && d <= to; });
+  const n = st => ws.filter(w => w.status === st).length;
+  const cancelled = ws.filter(w => w.status === 'cancelled');
+  const total = ws.length, completed = n('completed');
+  return {
+    total, pending: n('estimate'), scheduled: n('scheduled'), completed,
+    cancelled: cancelled.length,
+    cancelledParty: cancelled.filter(w => w.cancel?.by !== 'owner').length,
+    cancelledOwner: cancelled.filter(w => w.cancel?.by === 'owner').length,
+    conversion: total ? Math.round(completed / total * 1000) / 10 : 0,
+  };
+}
+
 // ---------- Calendar ----------
 /** What a calendar day looks like: hours booked (scheduled/completed) and pending (estimates), and its works. */
 export function dayInfo(iso) {
-  const works = state.works.filter(w => w.startDate && w.startDate <= iso && workEnd(w) >= iso);
+  const works = state.works.filter(w => w.status !== 'cancelled' && w.startDate && w.startDate <= iso && workEnd(w) >= iso);
   let booked = 0, pending = 0, value = 0;
   for (const w of works) {
     const h = hoursPerDay(w);
@@ -415,7 +493,7 @@ async function adjustStock(id, delta) {
 export async function saveExpense(e) {
   const prev = e.id ? state.expenses.find(x => x.id === e.id) : null;
   const sync = e.category === EXP.stock && e.itemId && +e.qty > 0 && ['Needle', 'Colour'].includes(e.stockType) ? { itemId: e.itemId, qty: Math.round(+e.qty) } : null;
-  const r = await upsert('expenses', state.expenses, { ...e, v: 2, amount: Math.round(+e.amount || 0), stockSync: sync });
+  const r = await upsert('expenses', state.expenses, { ...e, v: 4, mode: e.mode ? normalizeMode(e.mode) : e.mode, amount: Math.round(+e.amount || 0), stockSync: sync });
   if (prev?.stockSync) await adjustStock(prev.stockSync.itemId, -prev.stockSync.qty);
   if (sync) await adjustStock(sync.itemId, sync.qty);
   state.expenses.sort(byExpense);
