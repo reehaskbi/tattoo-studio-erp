@@ -1128,3 +1128,19 @@ body.is-locked .shell, body.is-locked .bottom-nav { visibility: hidden; }
 .tile.is-here .tile-ic { background: var(--card); }
 @media (max-width: 340px) { .tile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .settings-section, #st-about { scroll-margin-top: 84px; }
+
+/* ---- v2.3.1 · Work form action bar: Cancel · Back · Save · Share on one row ---- */
+.work-bar > a.btn, .work-bar .form-bar-left { margin-right: 0; }
+.work-bar .btn { gap: 6px; white-space: nowrap; }
+.work-bar .wb-cancel { color: var(--red); background: var(--red-soft); border-color: transparent; margin-right: auto; }
+.work-bar .wb-cancel:hover:not(:disabled) { background: var(--red); color: #fff; }
+.work-bar .wb-back { background: transparent; border-color: var(--line-2); color: var(--ink); }
+.work-bar .wb-share { color: var(--accent-d); background: var(--accent-soft); border-color: transparent; }
+.work-bar .wb-share:hover:not(:disabled) { background: var(--accent); color: #fff; }
+.work-bar .btn:disabled { opacity: .4; cursor: not-allowed; }
+@media (max-width: 599px) {
+  .work-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 8px 10px; }
+  .work-bar .btn { margin: 0; padding: 0 4px; height: 44px; font-size: 13px; justify-content: center; min-width: 0; }
+  .work-bar .btn > span { overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 340px) { .work-bar .btn { flex-direction: column; gap: 1px; font-size: 11px; height: 48px; } }

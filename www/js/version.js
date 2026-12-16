@@ -1,9 +1,19 @@
 // App version and release notes (shown in Settings → About & release notes).
 // When releasing: bump APP_VERSION, add an entry at the top of RELEASES, and bump VERSION in sw.js.
 
-export const APP_VERSION = '2.3.0';
+export const APP_VERSION = '2.3.1';
 
 export const RELEASES = [
+  {
+    version: '2.3.1',
+    date: '2026-12-16',
+    title: 'Compact work action bar',
+    notes: [
+      'The Add / Edit Work bar now has four short buttons on one row: Cancel, Back, Save and Share.',
+      'Cancel asks for the cancellation reason. It is greyed out on new, completed or already-cancelled works.',
+      'Share saves the work, then opens the Estimate, Booking or Invoice PDF preview to send on WhatsApp, depending on the current stage.',
+    ],
+  },
   {
     version: '2.3.0',
     date: '2026-12-16',

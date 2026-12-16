@@ -323,11 +323,12 @@ export async function renderWorkForm(root, id) {
         </div>
       </details>
 
-      <div class="form-bar">
-        ${existing && ['estimate', 'scheduled'].includes(existing.status) ? `<button type="button" class="btn btn-ghost danger form-bar-left" data-cancel-form>${icon('ban', 16)}<span class="wide-only">Cancel work</span></button>` : ''}
-        <a class="btn" href="#/works">Back</a>
-        <button type="submit" class="btn" data-save>${icon('check', 16)} Save</button>
-        <button type="button" class="btn btn-primary" data-save-send></button>
+      <div class="form-bar work-bar">
+        ${(() => { const can = existing && ['estimate', 'scheduled'].includes(existing.status);
+          return `<button type="button" class="btn wb-cancel" data-cancel-form ${can ? '' : 'disabled'} title="${can ? 'Cancel this work (asks for a reason)' : existing ? (existing.status === 'cancelled' ? 'Already cancelled' : 'A completed work can’t be cancelled') : 'Save the work first'}">${icon('ban', 16)}<span>Cancel</span></button>`; })()}
+        <a class="btn wb-back" href="#/works" title="Back to Works (unsaved changes on this screen are not kept)">${icon('left', 16)}<span>Back</span></a>
+        <button type="submit" class="btn btn-primary wb-save" data-save title="Save in the current stage">${icon('check', 16)}<span>Save</span></button>
+        <button type="button" class="btn wb-share" data-save-send>${icon('share', 16)}<span>Share</span></button>
       </div>
     </form>`;
 
@@ -381,8 +382,9 @@ export async function renderWorkForm(root, id) {
       s.classList.toggle('is-done', i < idx);
       if (i === idx) s.open = true; else if (first || i < idx) s.open = false;
     });
-    $('[data-save-send]', root).innerHTML = `${icon(st === 'completed' ? 'receipt' : 'whatsapp', 16)} Save & ${DOC_LABEL[st]} PDF`;
-    $('[data-save-send]', root).hidden = isCancelled;
+    const sh = $('[data-save-send]', root);
+    sh.title = isCancelled ? 'A cancelled work has no PDF to share' : `Save, then preview & share the ${DOC_LABEL[st]} PDF on WhatsApp`;
+    sh.disabled = isCancelled;
     if (!first) secs[idx].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
   $$('[name=status]', form).forEach(r => r.addEventListener('change', () => {
@@ -611,7 +613,7 @@ export async function renderWorkForm(root, id) {
       const bad = $('.has-error', root); const sec = bad?.closest('details'); if (sec) sec.open = true;
       bad?.scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('Please fix the highlighted fields', 'err'); return;
     }
-    const btns = $$('.form-bar button', root); btns.forEach(x => x.disabled = true);
+    const btns = $$('.form-bar button:not(:disabled)', root); btns.forEach(x => x.disabled = true);
     try {
       // a booked slot only moves through Reschedule
       if (locked && st !== 'estimate') Object.assign(d, { startDate: existing.startDate, endDate: existing.endDate, startTime: existing.startTime, endTime: existing.endTime });
