@@ -3,7 +3,7 @@
 // cancellations, and the chronological transaction log.
 import {
   getClient, clientName, getWork, ledger, billedBetween, receivable, pendingWorks, balanceOf, isOverdue, workTitle, billedOn,
-  addPayment, todayISO, addDaysISO, monthRange, PAYMENT_MODES, normalizeMode, funnelBetween, payStage, PAY_STAGES,
+  addPayment, todayISO, addDaysISO, monthRange, PAYMENT_MODES, normalizeMode, funnelBetween, payStage, PAY_STAGES, waNumberOf,
 } from '../store.js';
 import { $, $$, esc, money, fmtDate, pageHead, emptyState, modal, toast, setFieldError, seg, avatar, downloadFile } from '../ui.js';
 import { icon } from '../icons.js';
@@ -238,7 +238,7 @@ function pendRow(w) {
     <a class="pend-main" href="#/works/edit/${w.id}"><b>${esc(clientName(c))}</b><span>${esc(workTitle(w))} · billed ${fmtDate(billedOn(w))}${w.invoiceNo ? ` · ${esc(w.invoiceNo)}` : ''}</span></a>
     <span class="pend-due"><b>${money(balanceOf(w))}</b><span class="${od ? 'neg' : 'muted'}">${w.balanceDueDate ? `${od ? 'Overdue · ' : 'Promised '}${fmtDate(w.balanceDueDate)}` : 'No date promised'}</span></span>
     <span class="pend-acts">
-      ${c?.mobile ? `<a class="btn btn-sm btn-wa" href="${esc(waLink(c.mobile, reminderText(w)))}" target="_blank" rel="noopener" title="Send a WhatsApp reminder">${icon('whatsapp', 15)}<span class="wide-only">Remind</span></a>` : ''}
+      ${waNumberOf(c) ? `<a class="btn btn-sm btn-wa" href="${esc(waLink(waNumberOf(c), reminderText(w)))}" target="_blank" rel="noopener" title="Send a WhatsApp reminder">${icon('whatsapp', 15)}<span class="wide-only">Remind</span></a>` : ''}
       <button class="btn btn-sm btn-primary" data-pay="${w.id}">${icon('plus', 15)} Payment</button>
     </span>
   </div>`;

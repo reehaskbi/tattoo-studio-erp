@@ -3,7 +3,7 @@
 // on computers the PDF is downloaded and WhatsApp (wa.me) opens with the message ready to attach it.
 import {
   state, getClient, clientName, paidOf, advanceOf, balanceOf, netChargeOf, workTitle, workEnd, fmtHours, slotEnd,
-  issueDoc, normalizeMobile, addDaysISO, todayISO, DOC_FOR,
+  issueDoc, normalizeMobile, waNumberOf, addDaysISO, todayISO, DOC_FOR,
 } from './store.js';
 import { modal, esc, $, money, fmtDate, fmtTime, toast } from './ui.js';
 import { icon } from './icons.js';
@@ -129,9 +129,9 @@ export async function openDocument(work, kind, { onDone, sample = false } = {}) 
     const dl = $('[data-dl]', m.el), send = $('[data-send]', m.el);
     dl.disabled = false;
     dl.onclick = () => { saveBlob(blob, name); toast('PDF downloaded'); };
-    const mobile = c?.mobile;
+    const mobile = waNumberOf(c); // the client's WhatsApp number (falls back to the mobile)
     send.disabled = sample || !normalizeMobile(mobile);
-    if (!normalizeMobile(mobile) && !sample) send.title = 'This client has no mobile number';
+    if (!normalizeMobile(mobile) && !sample) send.title = 'This client has no WhatsApp or mobile number';
     send.onclick = async () => {
       const file = new File([blob], name, { type: 'application/pdf' });
       if (isPhone() && navigator.canShare && navigator.canShare({ files: [file] })) {

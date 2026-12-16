@@ -951,7 +951,7 @@ body.is-locked .shell, body.is-locked .bottom-nav { visibility: hidden; }
 .top-brand.lockup .brand-name { white-space: normal; overflow-wrap: anywhere; line-clamp: 2; overflow: hidden; }
 @media (min-width: 900px) { .top-brand.lockup { display: none; } }
 
-/* ---- Phone / PWA navigation (< 768px): Home · Clients · Works · Studio (slide-up) · Settings ----
+/* ---- Phone / PWA navigation (< 768px): Home · Clients · Works · Accounts (slide-up); Settings is the header gear ----
    Everything here is scoped so 768px and up keeps its existing layout. */
 .bottom-nav .bn-phone { display: none !important; }
 .phone-only { display: none; }
@@ -1144,3 +1144,44 @@ body.is-locked .shell, body.is-locked .bottom-nav { visibility: hidden; }
   .work-bar .btn > span { overflow: hidden; text-overflow: ellipsis; }
 }
 @media (max-width: 340px) { .work-bar .btn { flex-direction: column; gap: 1px; font-size: 11px; height: 48px; } }
+
+/* ---- v2.3.2 · Add / Edit Client: uniform 2-column grid ---- */
+.client-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; row-gap: 10px; align-items: start; }
+/* each field spans label · input · error rows of the parent grid, so a wrapped label row on one side still keeps both inputs level */
+@supports (grid-template-rows: subgrid) {
+  .client-grid > .field { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 6px; }
+  .client-grid > .field > label, .client-grid > .field > .lbl-row { align-self: end; }
+}
+.client-grid .field > label, .client-grid .lbl-row { min-height: 20px; display: flex; align-items: center; }
+.modal .client-grid .field input:not([type=checkbox]):not([type=radio]):not([type=color]) { width: 100%; height: 46px; border-radius: 10px; padding: 0 12px; }
+.client-grid input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+.client-grid input[type=number]::-webkit-inner-spin-button, .client-grid input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.client-grid input[readonly] { background: var(--soft); color: var(--ink-2); }
+.lbl-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 6px; min-width: 0; }
+.lbl-row .same-chk { margin-left: auto; }
+.lbl-row > label:first-child { flex: 0 0 auto; max-width: 100%; font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.same-chk { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 11.5px; font-weight: 500; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.same-chk input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.modal-foot.foot-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.modal-foot.foot-2 > .btn { width: 100%; height: 46px; }
+
+/* ---- v2.3.2 · Phones (< 768px): header gear + compact top-down Settings panel; 4-tab bottom bar ---- */
+.top-gear { display: none; }
+.top-gear.active { color: var(--accent); background: var(--accent-soft); }
+.modal-backdrop.is-topdrawer { align-items: flex-start; padding: 0; }
+.modal.topdrawer { max-width: none; width: 100%; max-height: 70vh; border-radius: 0 0 18px 18px; transform: translateY(-105%); transition: transform .26s cubic-bezier(.2, .8, .2, 1); }
+.modal-backdrop.is-topdrawer.open .modal.topdrawer { transform: none; }
+.modal.topdrawer::after { content: ""; display: block; width: 38px; height: 4px; border-radius: 99px; background: var(--line-2); margin: 0 auto 8px; flex: none; }
+.modal.topdrawer .modal-head { padding: 10px 14px 6px; align-items: center; }
+.modal.topdrawer .modal-head h3 { font-size: 17px; }
+.modal.topdrawer .modal-body { padding: 2px 14px 10px; }
+.modal.topdrawer .tile-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-bottom: 0; }
+.modal.topdrawer .tile { min-height: 74px; padding: 10px 2px 9px; gap: 6px; border-radius: 12px; }
+.modal.topdrawer .tile-ic { width: 36px; height: 36px; border-radius: 10px; }
+.modal.topdrawer .tile b { font-size: 11.5px; letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+@media (max-width: 379px) { .modal.topdrawer .tile-grid { gap: 8px; } .modal.topdrawer .modal-body { padding: 2px 10px 10px; } .modal.topdrawer .tile b { font-size: 10.5px; letter-spacing: -.02em; } }
+@media (max-width: 767px) {
+  .top-actions .top-gear { display: inline-grid; }
+  .bottom-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 768px) { .modal-backdrop.is-topdrawer { display: none; } }

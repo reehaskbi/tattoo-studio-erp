@@ -60,7 +60,7 @@ function route(keepScroll = false) {
     const inMore = ['accessories', 'reports', 'settings', 'studio'].includes(section);
     $$('[data-more-btn]').forEach(b => b.classList.toggle('active', inMore));
     $$('[data-nav]').forEach(a => { const on = a.dataset.nav === section || (a.dataset.navAlso || '').split(' ').includes(section); a.classList.toggle('active', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-    // phone bar: Accounts groups Expenses, Reports and Accessories; Settings covers Settings and Studio Profile
+    // phone bar: Accounts groups Expenses, Reports and Accessories; the header gear covers Settings and Studio Profile
     $$('[data-accounts-btn]').forEach(b => b.classList.toggle('active', ACCOUNTS_GROUP.includes(section)));
     $$('[data-settings-btn]').forEach(b => b.classList.toggle('active', SETTINGS_GROUP.includes(section)));
     document.body.dataset.page = section;
@@ -118,6 +118,7 @@ function wireShell() {
   $('#themeBtn').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   $('#notifBtn').onclick = e => {
     e.stopPropagation();
+    if (settingsSheet) settingsSheet.close(); // the bell's dropdown would sit under the settings panel
     const dd = $('#notifDd');
     if (!dd.hidden) { closeMenus(); return; }
     closeMenus('#notifDd');
@@ -136,24 +137,26 @@ function wireShell() {
   wireSearch();
   $$('[data-more-btn]').forEach(b => b.onclick = openMoreDrawer);
   $$('[data-accounts-btn]').forEach(b => b.onclick = openAccountsSheet);
-  $$('[data-settings-btn]').forEach(b => b.onclick = openSettingsSheet);
+  $$('[data-settings-btn]').forEach(b => b.onclick = e => { e.stopPropagation(); closeMenus(); openSettingsSheet(); });
 }
 
 const ACCOUNTS_GROUP = ['expenses', 'reports', 'accessories'];
 const SETTINGS_GROUP = ['settings', 'studio'];
 
-/** Phone slide-up sheet: a grid of icon + title tiles. items: [href, icon, title, badge?] */
-function openTileSheet(title, label, items) {
+/** Phone sheet: a grid of icon + title tiles. items: [href, icon, title, badge?]. Slides up unless opts.drawer is 'top'. */
+function openTileSheet(title, label, items, { drawer = true, onClose } = {}) {
   const here = (location.hash || '#/home').split('?')[0];
   const m = modal({
     title,
-    drawer: true,
+    drawer,
+    onClose,
     body: `<nav class="tile-grid" aria-label="${label}">${items.map(([href, ic, t, badge = 0]) => {
       const on = href === here;
       return `<a class="tile ${on ? 'is-here' : ''}" href="${href}" ${on ? 'aria-current="page"' : ''}><span class="tile-ic">${icon(ic, 22)}</span><b>${t}</b>${badge ? `<em class="count alert">${badge}</em>` : ''}</a>`;
     }).join('')}</nav>`,
   });
   $$('a', m.el).forEach(a => a.addEventListener('click', () => m.close()));
+  return m;
 }
 function openAccountsSheet() {
   const low = lowNeedles().length + lowColours().length, od = pendingWorks().filter(isOverdue).length;
@@ -163,18 +166,25 @@ function openAccountsSheet() {
     ['#/accessories', 'package', 'Accessories', low],
   ]);
 }
-/** Each tile opens its Settings section directly (Settings scrolls to ?s=<section>). */
+/** Header gear (phones): a compact 3 x 2 panel that slides down from under the header.
+ *  Each tile opens its Settings section directly (Settings scrolls to ?s=<section>). */
+let settingsSheet = null;
 function openSettingsSheet() {
-  openTileSheet('Settings', 'Settings sections', [
+  if (settingsSheet) { settingsSheet.close(); return; } // the gear toggles the panel
+  const top = Math.max(0, Math.round($('.topbar').getBoundingClientRect().bottom));
+  settingsSheet = openTileSheet('Settings', 'Settings sections', [
     ['#/studio', 'building', 'Studio Profile'],
     ['#/settings?s=rules', 'sliders', 'Business Rules'],
     ['#/settings?s=masters', 'list', 'Custom Masters'],
     ['#/settings?s=look', 'sun', 'Appearance'],
     ['#/settings?s=lock', 'lock', 'App Lock'],
     ['#/settings?s=backup', 'database', 'Backup & Restore'],
-    ['#/settings?s=data', 'sparkles', 'Demo Data'],
-    ['#/settings?s=about', 'history', 'Release Notes'],
-  ]);
+  ], {
+    drawer: 'top',
+    onClose: () => { settingsSheet = null; $('#settingsBtn').setAttribute('aria-expanded', 'false'); },
+  });
+  settingsSheet.el.style.top = `${top}px`; // the header (theme, bell, gear) stays visible and usable above it
+  $('#settingsBtn').setAttribute('aria-expanded', 'true');
 }
 
 /** Phone drawer with every module (the bottom bar has room for four plus More). */

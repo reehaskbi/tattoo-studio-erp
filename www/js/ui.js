@@ -57,15 +57,16 @@ export function toast(msg, type = 'ok') {
 }
 
 /** Open a modal (or a right-hand drawer with drawer:true). Returns { el, close }. */
-export function modal({ title, subtitle = '', body, footer = '', wide = false, drawer = false, onClose }) {
+export function modal({ title, subtitle = '', body, footer = '', footClass = '', wide = false, drawer = false, onClose }) {
   const wrap = document.createElement('div');
-  wrap.className = 'modal-backdrop' + (drawer ? ' is-drawer' : '');
+  // drawer: true slides up from the bottom; drawer: 'top' slides down from under the header.
+  wrap.className = 'modal-backdrop' + (drawer === 'top' ? ' is-topdrawer' : drawer ? ' is-drawer' : '');
   wrap.innerHTML = `
-    <div class="modal ${wide ? 'modal-wide' : ''} ${drawer ? 'drawer' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <div class="modal ${wide ? 'modal-wide' : ''} ${drawer === 'top' ? 'topdrawer' : drawer ? 'drawer' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
       <div class="modal-head"><div><h3>${esc(title)}</h3>${subtitle ? `<p class="muted small">${subtitle}</p>` : ''}</div>
         <button type="button" class="icon-btn" data-close aria-label="Close">${icon('x')}</button></div>
       <div class="modal-body">${body}</div>
-      ${footer ? `<div class="modal-foot">${footer}</div>` : ''}
+      ${footer ? `<div class="modal-foot ${footClass}">${footer}</div>` : ''}
     </div>`;
   document.body.appendChild(wrap);
   requestAnimationFrame(() => wrap.classList.add('open'));

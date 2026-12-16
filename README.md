@@ -38,10 +38,10 @@ The code is also kept on GitHub at [reehaskbi/tattoo-studio-erp](https://github.
 
 ## Modules (7)
 
-Phones: bottom bar with Home, Clients, Works, Expenses and **More** (a drawer with all modules). Desktop: fixed sidebar with all seven, Studio Profile below.
+Phones (under 768px): bottom bar with Home, Clients, Works and **Accounts** (a slide-up sheet with Expenses, Reports and Accessories); Settings is the gear at the top right, which opens a 3 × 2 panel sliding down from the header. Tablets (768–899px): Home, Clients, Works, Expenses and **More**. Desktop: fixed sidebar with all seven, Studio Profile below.
 
 - **Home:** `+ Add Client` and `+ Add Work`; four KPIs: billed & collected this month, receivable balance (opens the pending list in Reports), upcoming bookings (7 days), net profit after expenses; Sales Revenue vs. Target chart (Yearly / Monthly / Weekly / Daily); bookings in calendar view (green free / red booked / orange estimate, diagonal split) or list view.
-- **Clients:** total + search, Latest 10 / All, compact rows (initials, name, mobile, location, projects) with view / edit / delete. The form has 5 fields (first name, last name, location, mobile, age) and blocks a mobile number that is already registered, showing that client's name and location.
+- **Clients:** total + search, Latest 10 / All, compact rows (initials, name, mobile, location, projects) with view / edit / delete. The form is a 2-column grid of 6 fields (first / last name, mobile / WhatsApp number with "Same as Mobile", location / age). WhatsApp chats and PDFs go to the WhatsApp number. It blocks a mobile number that is already registered, showing that client's name and location.
 - **Works:** works-done counter; Latest 10 / All Works / Balance Due; status and category filters (custom categories included). Cards show the final photo (or the reference), status, `Rescheduled Nx`, `Due: ₹X (date)`, the amount, **Preview & Share PDF**, **Reschedule** (scheduled works), edit and delete.
   The form is a 3-stage stepper and the work is saved under the active stage. Earlier stages fold into a summary; later stages are hidden.
   1. **Enquiry / Estimate:** registered client, category (+ add custom), description & placement, reference image, estimated needles & colours, estimated hours, estimated charge.

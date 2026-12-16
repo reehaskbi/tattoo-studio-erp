@@ -1,5 +1,5 @@
 // Clients: total + search, Latest 10 / All, compact rows with view / edit / delete.
-import { state, clientName, getClient, clientWorks, deleteClient, paidOf, balanceOf, amountOf, workTitle, normalizeMobile } from '../store.js';
+import { state, clientName, getClient, clientWorks, deleteClient, paidOf, balanceOf, amountOf, workTitle, waNumberOf } from '../store.js';
 import { $, $$, esc, money, fmtDay, avatar, pageHead, iconBtn, emptyState, modal, confirmDialog, alertDialog, toast, statusPill, seg } from '../ui.js';
 import { icon } from '../icons.js';
 import { openClientForm } from '../clientform.js';
@@ -75,7 +75,8 @@ export function openClientView(id, done) {
     body: `
       <div class="cv-contact">
         <span>${icon('phone', 15)} ${esc(c.mobile || '—')}</span>
-        ${normalizeMobile(c.mobile) ? `<a class="btn btn-sm btn-wa" href="${esc(waLink(c.mobile, `Hi ${c.firstName},`))}" target="_blank" rel="noopener">${icon('whatsapp', 15)} Chat</a>` : ''}
+        ${c.waSame === false && c.whatsapp ? `<span>${icon('whatsapp', 15)} ${esc(c.whatsapp)}</span>` : ''}
+        ${waNumberOf(c) ? `<a class="btn btn-sm btn-wa" href="${esc(waLink(waNumberOf(c), `Hi ${c.firstName},`))}" target="_blank" rel="noopener">${icon('whatsapp', 15)} Chat</a>` : ''}
       </div>
       <div class="mini-kpis">
         <div><span>Projects</span><b>${works.length}</b></div><div><span>Billed</span><b>${money(billed)}</b></div>

@@ -1,9 +1,21 @@
 // App version and release notes (shown in Settings → About & release notes).
 // When releasing: bump APP_VERSION, add an entry at the top of RELEASES, and bump VERSION in sw.js.
 
-export const APP_VERSION = '2.3.1';
+export const APP_VERSION = '2.3.2';
 
 export const RELEASES = [
+  {
+    version: '2.3.2',
+    date: '2026-12-16',
+    title: 'WhatsApp number, header Settings gear & 4-tab phone bar',
+    notes: [
+      'Add / Edit Client is an even two-column grid: First name | Last name, Mobile number | WhatsApp number, Location | Age. Every box is the same width and height.',
+      'New WhatsApp number field with a "Same as Mobile" tick box that keeps it in step with the mobile. WhatsApp chats, reminders and PDF sharing use the WhatsApp number.',
+      'The client form footer is two equal buttons: Cancel and Add client.',
+      'Phones: Settings is now a gear at the top right, next to the theme toggle and the bell. It opens a compact panel that slides down from under the header with six tiles: Studio Profile, Business Rules, Custom Masters, Appearance, App Lock and Backup & Restore.',
+      'Phone bottom bar has four tabs: Home, Clients, Works and Accounts (Expenses, Reports, Accessories).',
+    ],
+  },
   {
     version: '2.3.1',
     date: '2026-12-16',

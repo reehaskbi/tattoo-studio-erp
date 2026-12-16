@@ -230,7 +230,12 @@ export function findClientByMobile(mobile, exceptId) {
   if (m.length < 6) return null;
   return state.clients.find(c => c.id !== exceptId && mobileKey(c.mobile) === m) || null;
 }
-export const saveClient = c => upsert('clients', state.clients, { ...c, mobile: normalizeMobile(c.mobile), age: c.age === '' || c.age == null ? '' : +c.age });
+/** Number for WhatsApp chats and PDF sharing: the WhatsApp number when one is set, else the mobile. */
+export const waNumberOf = c => (c && (c.waSame === false ? normalizeMobile(c.whatsapp) : '')) || normalizeMobile(c?.mobile);
+export const saveClient = c => {
+  const mobile = normalizeMobile(c.mobile), waSame = c.waSame !== false;
+  return upsert('clients', state.clients, { ...c, mobile, waSame, whatsapp: waSame ? mobile : normalizeMobile(c.whatsapp), age: c.age === '' || c.age == null ? '' : +c.age });
+};
 export const deleteClient = id => remove('clients', state.clients, id);
 export const clientWorks = id => state.works.filter(w => w.clientId === id);
 
