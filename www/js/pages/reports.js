@@ -3,7 +3,7 @@
 // cancellations, and the chronological transaction log.
 import {
   getClient, clientName, getWork, ledger, billedBetween, receivable, pendingWorks, balanceOf, isOverdue, workTitle, billedOn,
-  addPayment, todayISO, addDaysISO, monthRange, PAYMENT_MODES, normalizeMode, funnelBetween, payStage, PAY_STAGES, waNumberOf,
+  addPayment, todayISO, addDaysISO, monthRange, paymentModes, normalizeMode, funnelBetween, payStage, PAY_STAGES, waNumberOf,
 } from '../store.js';
 import { $, $$, esc, money, fmtDate, pageHead, emptyState, modal, toast, setFieldError, seg, avatar, downloadFile } from '../ui.js';
 import { icon } from '../icons.js';
@@ -69,6 +69,8 @@ function rangeOf() {
   return [mf, mt, d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })];
 }
 
+const MODE_ICON = { upi: 'phone', cash: 'wallet', card: 'receipt', 'bank transfer': 'building', 'account transfer': 'building' };
+
 export function renderReports(root) {
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
   const jump = params.get('view');
@@ -76,8 +78,11 @@ export function renderReports(root) {
   const [from, to, label] = rangeOf();
   const tx = ledger().filter(p => p.date >= from && p.date <= to).sort((a, b) => b.date.localeCompare(a.date) || (b.work.updatedAt || '').localeCompare(a.work.updatedAt || ''));
   const collected = tx.reduce((s, p) => s + p.signed, 0);
-  const byMode = Object.fromEntries(PAYMENT_MODES.map(mo => [mo, tx.filter(p => normalizeMode(p.mode) === mo).reduce((s, p) => s + p.signed, 0)]));
-  const countMode = mo => tx.filter(p => normalizeMode(p.mode) === mo).length;
+  const modes = paymentModes();
+  const modeOf = p => normalizeMode(p.mode);
+  const ofMode = mo => tx.filter(p => modeOf(p) === mo), sum = l => l.reduce((s, p) => s + p.signed, 0);
+  const other = tx.filter(p => !modes.includes(modeOf(p)));
+  const plural = n => `${n} payment${n === 1 ? '' : 's'}`;
   const fn = funnelBetween(from, to);
   const adv = tx.filter(p => p.type === 'advance').reduce((s, p) => s + p.signed, 0);
   const billed = billedBetween(from, to), recv = receivable(), pend = pendingWorks();
@@ -93,7 +98,8 @@ export function renderReports(root) {
     <div class="rgrid">
       ${tile('receipt', 'Total billed', billed, 'Completed works, after discount')}
       ${tile('wallet', 'Total collected', collected, `${tx.length} payment${tx.length === 1 ? '' : 's'}`, 'hi')}
-      ${PAYMENT_MODES.map((mo, i) => tile(['phone', 'wallet', 'building'][i], `${mo} Total (₹)`, byMode[mo], `${countMode(mo)} payment${countMode(mo) === 1 ? '' : 's'}`)).join('')}
+      ${modes.map(mo => tile(MODE_ICON[mo.toLowerCase()] || 'tag', `${esc(mo)} Total (₹)`, sum(ofMode(mo)), plural(ofMode(mo).length))).join('')}
+      ${other.length ? tile('tag', 'Other methods (₹)', sum(other), `${plural(other.length)} · ${esc([...new Set(other.map(modeOf))].join(', '))}`) : ''}
       ${tile('calendar', 'Advance payments', adv, 'Collected at booking')}
       ${tile('alert', 'Total receivable', recv, `As of today · ${pend.length} bill${pend.length === 1 ? '' : 's'}`, recv ? 'due' : '')}
     </div>
@@ -120,7 +126,7 @@ export function renderReports(root) {
           ${seg([['today', 'Today'], ['week', 'This Week'], ['month', 'This Month'], ['custom', 'Custom']], log.range, 'log-range')}
           <div class="range-in"><label class="tx-date"><span>From</span><input type="date" data-log-from aria-label="From date"></label><label class="tx-date"><span>To</span><input type="date" data-log-to aria-label="To date"></label></div>
         </div>
-        <div class="tx-quick" role="group" aria-label="Filter by mode and stage">${PAYMENT_MODES.map(t => `<button type="button" class="fchip" data-log-mode="${esc(t)}">${esc(t)}</button>`).join('')}<span class="tx-sep" aria-hidden="true"></span>${PAY_STAGES.map(t => `<button type="button" class="fchip" data-log-stage="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+        <div class="tx-quick" role="group" aria-label="Filter by mode and stage">${paymentModes().map(t => `<button type="button" class="fchip" data-log-mode="${esc(t)}">${esc(t)}</button>`).join('')}<span class="tx-sep" aria-hidden="true"></span>${PAY_STAGES.map(t => `<button type="button" class="fchip" data-log-stage="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       </div>
       <div data-log-body></div>
     </section>`;
@@ -190,7 +196,9 @@ async function exportCsv() {
 
 async function exportPdf() {
   const { rows, from, to } = logRows();
-  const byMode = PAYMENT_MODES.map(mo => { const r = rows.filter(x => x.mode === mo); return [mo, r.reduce((a, x) => a + x.signed, 0), r.length]; });
+  const modes = paymentModes(), rest = rows.filter(x => !modes.includes(x.mode));
+  const byMode = modes.map(mo => { const r = rows.filter(x => x.mode === mo); return [mo, r.reduce((a, x) => a + x.signed, 0), r.length]; });
+  if (rest.length) byMode.push(['Other methods', rest.reduce((a, x) => a + x.signed, 0), rest.length]);
   const m = modal({
     title: 'Transaction log PDF', subtitle: `${esc(periodText(from, to))} · ${rows.length} transaction${rows.length === 1 ? '' : 's'}`, wide: true,
     body: '<div class="pdf-stage" data-stage><div class="pdf-wait"><span class="spinner"></span>Preparing A4 PDF…</div></div>',
@@ -254,7 +262,7 @@ function recordPayment(w, done) {
         <div class="field"><label for="rp-a">Amount (₹)</label><input id="rp-a" type="number" inputmode="numeric" min="1" name="amount" value="${bal}"></div>
         <div class="field"><label for="rp-d">Date</label><input id="rp-d" type="date" name="date" value="${todayISO()}"></div>
       </div>
-      <div class="field"><label>Payment mode</label><div class="pills" role="radiogroup" aria-label="Payment mode">${PAYMENT_MODES.map((p, i) => `<label class="pill-radio"><input type="radio" name="mode" value="${p}" ${i === 0 ? 'checked' : ''}><span>${p}</span></label>`).join('')}</div></div>
+      <div class="field"><label>Payment mode</label><div class="pills" role="radiogroup" aria-label="Payment mode">${paymentModes().map((p, i) => `<label class="pill-radio"><input type="radio" name="mode" value="${esc(p)}" ${i === 0 ? 'checked' : ''}><span>${esc(p)}</span></label>`).join('')}</div></div>
     </form>`,
     footer: `<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-ok>${icon('check', 16)} Record payment</button>`,
   });

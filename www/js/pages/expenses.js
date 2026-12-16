@@ -2,7 +2,7 @@
 // custom fields). Needle / colour purchases add to their stock in Accessories automatically.
 // All expenses come off collected revenue for Net Profit on Home.
 import {
-  state, saveExpense, deleteExpense, expensesBetween, monthRange, todayISO, master, EXP, STOCK_TYPES, RENT_MODES, normalizeMode,
+  state, saveExpense, deleteExpense, expensesBetween, monthRange, todayISO, master, EXP, STOCK_TYPES, paymentModes, modeChoices, normalizeMode,
   needlesList, coloursList, getItem, saveItem, needleName,
 } from '../store.js';
 import { $, $$, esc, money, fmtDate, pageHead, iconBtn, emptyState, modal, confirmDialog, toast, setFieldError, categoryOptions, wireCustomCategory } from '../ui.js';
@@ -66,7 +66,7 @@ export function renderExpenses(root) {
 function meta(e) {
   const k = kindOf(e.category);
   if (k === 'elec') return [e.periodFrom && e.periodTo ? `${fmtDate(e.periodFrom)} – ${fmtDate(e.periodTo)}` : '', e.consumerNo].filter(Boolean).join(' · ');
-  if (k === 'rent') return [e.rentMonth ? `Rent for ${monthLabel(e.rentMonth)}` : '', e.mode].filter(Boolean).join(' · ');
+  if (k === 'rent') return [e.rentMonth ? `Rent for ${monthLabel(e.rentMonth)}` : '', e.mode ? normalizeMode(e.mode) : ''].filter(Boolean).join(' · ');
   if (k === 'stock') {
     const it = e.stockSync && getItem(e.stockSync.itemId);
     return [e.stockSync ? `<span class="synced">${icon('check', 12)} +${e.stockSync.qty} Stock Synced${it ? ` · ${esc(it.name)}` : ''}</span>` : esc(e.stockType || ''), esc(e.supplier || '')].filter(Boolean).join(' · ');
@@ -89,7 +89,7 @@ const PLACEHOLDER = { elec: 'e.g. KSEB Studio Bill', rent: 'e.g. December Shop R
 
 function expenseForm(e, done) {
   const t = todayISO();
-  const v = e || { title: '', category: EXP.elec, amount: '', date: t, note: '', periodFrom: '', periodTo: '', consumerNo: '', rentMonth: t.slice(0, 7), mode: RENT_MODES[0], stockType: 'Needle', itemId: '', qty: '', supplier: '', fields: [] };
+  const v = e || { title: '', category: EXP.elec, amount: '', date: t, note: '', periodFrom: '', periodTo: '', consumerNo: '', rentMonth: t.slice(0, 7), mode: paymentModes()[0], stockType: 'Needle', itemId: '', qty: '', supplier: '', fields: [] };
   const cats = [...new Set([...master('expenseCategories'), v.category])];
   let fields = (v.fields || []).map(f => ({ ...f }));
   const itemOpts = type => {
@@ -141,7 +141,7 @@ function expenseForm(e, done) {
         <div class="field"><label for="x-date" data-date-label>Paid date</label><input id="x-date" type="date" name="date" value="${esc(v.date || t)}"></div>
       </div>
       <div class="dyn" data-k="rent">
-        <div class="field"><label>Payment mode</label><div class="pills" role="radiogroup" aria-label="Payment mode">${RENT_MODES.map(p => `<label class="pill-radio"><input type="radio" name="mode" value="${p}" ${normalizeMode(v.mode || RENT_MODES[0]) === p ? 'checked' : ''}><span>${p}</span></label>`).join('')}</div></div>
+        <div class="field"><label>Payment mode</label><div class="pills" role="radiogroup" aria-label="Payment mode">${modeChoices(v.mode).map(p => `<label class="pill-radio"><input type="radio" name="mode" value="${esc(p)}" ${normalizeMode(v.mode) === p ? 'checked' : ''}><span>${esc(p)}</span></label>`).join('')}</div></div>
       </div>
       <div class="dyn" data-k="elec"><div class="field"><label for="x-cno">Consumer no. / note</label><input id="x-cno" name="consumerNo" value="${esc(v.consumerNo || '')}" autocomplete="off" placeholder="e.g. 1155004412"></div></div>
       <div class="dyn" data-k="stock"><div class="field"><label for="x-sup">Supplier / note</label><input id="x-sup" name="supplier" value="${esc(v.supplier || '')}" autocomplete="off" placeholder="e.g. Falcon Tattoo Supplies"></div></div>
@@ -220,7 +220,7 @@ function expenseForm(e, done) {
     const rec = {
       ...(e || {}), title: el('title').value.trim() || defTitle, category: cat, amount, date: el('date').value,
       periodFrom: k === 'elec' ? el('periodFrom').value : '', periodTo: k === 'elec' ? el('periodTo').value : '', consumerNo: k === 'elec' ? el('consumerNo').value.trim() : '',
-      rentMonth: k === 'rent' ? el('rentMonth').value : '', mode: k === 'rent' ? f.querySelector('[name=mode]:checked')?.value || RENT_MODES[0] : '',
+      rentMonth: k === 'rent' ? el('rentMonth').value : '', mode: k === 'rent' ? f.querySelector('[name=mode]:checked')?.value || paymentModes()[0] : '',
       stockType: k === 'stock' ? type : '', itemId: synced ? itemId : '', qty: synced ? Math.round(+el('qty').value) : '', supplier: k === 'stock' ? el('supplier').value.trim() : '',
       note: k === 'other' ? el('note').value.trim() : '', fields: k === 'other' ? fields.filter(x => x.label.trim() || x.value.trim()).map(x => ({ label: x.label.trim(), value: x.value.trim() })) : [],
     };

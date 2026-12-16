@@ -51,14 +51,28 @@ export const STATUS_LABEL = { estimate: 'Estimate', scheduled: 'Scheduled', comp
 export const STATUS_LONG = { estimate: 'Enquiry / Estimate', scheduled: 'Scheduled', completed: 'Completed', cancelled: 'Cancelled' };
 export const CANCEL_BY = { party: 'Cancelled by Party (Client)', owner: 'Cancelled by Owner (Studio)' };
 export const CANCEL_SHORT = { party: 'Party', owner: 'Owner' };
-export const PAYMENT_MODES = ['UPI', 'CASH', 'Account Transfer'];
+/** Payment methods come from Settings → Custom masters (UPI and Cash are built in). */
+export const paymentModes = () => master('paymentModes');
 /** Expenses use the same three modes as client payments. */
-export const RENT_MODES = PAYMENT_MODES;
-/** Older mode names → current ones. GPAY / UPI / GPAY (and other UPI apps) become UPI; EMI and Bank become Account Transfer. */
-export const normalizeMode = m => PAYMENT_MODES.includes(m) ? m
-  : ['CASH', 'CARD'].includes(String(m || '').toUpperCase()) ? 'CASH'
-  : ['EMI', 'BANK', 'ACCOUNT TRANSFER', 'NEFT', 'IMPS'].includes(String(m || '').toUpperCase()) ? 'Account Transfer'
-  : 'UPI';
+/** A stored mode in the master list's spelling ("CASH" → "Cash"). A mode no longer in the list
+ *  (for example "Account Transfer" on older payments) is kept as it is, so no money is relabelled. */
+export const normalizeMode = m => {
+  const s = String(m || '').trim(), list = paymentModes();
+  if (!s) return list[0];
+  return list.find(x => x.toLowerCase() === s.toLowerCase()) || s;
+};
+/** Choices for a payment-mode picker: the master list, plus the record's own mode if it was removed from the list. */
+export const modeChoices = cur => {
+  const list = paymentModes(), c = cur ? normalizeMode(cur) : '';
+  return c && !list.includes(c) ? [...list, c] : list;
+};
+/** Old schema mode names → the names used from v6 (only for upgrading very old records). */
+const legacyMode = m => {
+  const u = String(m || '').trim().toUpperCase();
+  return ['CASH', 'CARD'].includes(u) ? 'Cash'
+    : ['EMI', 'BANK', 'ACCOUNT TRANSFER', 'NEFT', 'IMPS'].includes(u) ? 'Account Transfer'
+    : 'UPI';
+};
 /** Expense categories with their own form and summary card. They cannot be removed. */
 export const EXP = { elec: 'Electricity Bill', rent: 'Studio Rent', stock: 'Consumables & Stock' };
 export const STOCK_TYPES = ['Needle', 'Colour', 'General Consumable'];
@@ -70,8 +84,9 @@ export const MASTER_DEFAULTS = {
   needleConfigs: ['RL', 'RS', 'RM', 'M'],
   needleGauges: ['06', '08', '10', '12', '14'],
   needleCounts: Array.from({ length: 15 }, (_, i) => String(i + 1).padStart(2, '0')),
+  paymentModes: ['UPI', 'Cash'],
 };
-export const LOCKED_MASTERS = { expenseCategories: [EXP.elec, EXP.rent, EXP.stock] };
+export const LOCKED_MASTERS = { expenseCategories: [EXP.elec, EXP.rent, EXP.stock], paymentModes: ['UPI', 'Cash'] };
 export const master = key => {
   const v = state.settings[key];
   return Array.isArray(v) && v.length ? v : MASTER_DEFAULTS[key];
@@ -86,6 +101,24 @@ export async function addMasterValue(key, value) {
   if (key === 'needleGauges' || key === 'needleCounts') next.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   await saveSetting(key, next);
   return value;
+}
+/** Rename a custom payment method in the list and on every payment and expense that uses it. */
+export async function renamePaymentMode(from, to) {
+  to = String(to || '').trim();
+  const list = paymentModes();
+  if (!to || to === from || (LOCKED_MASTERS.paymentModes || []).includes(from)) return from;
+  const clash = list.find(x => x !== from && x.toLowerCase() === to.toLowerCase());
+  if (clash) throw new Error(`“${clash}” is already in the list.`);
+  await saveSetting('paymentModes', list.map(x => x === from ? to : x));
+  const same = m => String(m || '').trim().toLowerCase() === from.toLowerCase();
+  for (const w of state.works) {
+    if (!(w.payments || []).some(p => same(p.mode)) && !(w.voidedPayments || []).some(p => same(p.mode))) continue;
+    const rec = { ...w, payments: (w.payments || []).map(p => same(p.mode) ? { ...p, mode: to } : p) };
+    if (w.voidedPayments) rec.voidedPayments = w.voidedPayments.map(p => same(p.mode) ? { ...p, mode: to } : p);
+    await db.put('works', rec); Object.assign(w, rec);
+  }
+  for (const e of state.expenses.filter(e => same(e.mode))) { const rec = { ...e, mode: to }; await db.put('expenses', rec); Object.assign(e, rec); }
+  return to;
 }
 export async function removeMasterValue(key, value) {
   if ((LOCKED_MASTERS[key] || []).includes(value)) return;
@@ -144,7 +177,7 @@ async function migrate() {
   if (colours.length) await db.clear('colours');
 
   const STATUS = { Consultation: 'estimate', 'Design Pending': 'estimate', Pending: 'estimate', Cancelled: 'estimate', Scheduled: 'scheduled', Booked: 'scheduled', 'In Progress': 'scheduled', Completed: 'completed' };
-  const MODE = m => (m === 'CASH' || m === 'CARD' || m === 'BANK') ? 'CASH' : normalizeMode(m);
+  const MODE = m => (m === 'CASH' || m === 'CARD' || m === 'BANK') ? 'Cash' : legacyMode(m);
   for (const w of state.works.filter(w => w.v !== SCHEMA)) {
     let rec = { ...w };
     if ((+rec.v || 0) < 4) {
@@ -193,16 +226,16 @@ async function migrate() {
     };
     delete rec.paid; delete rec.paymentMode;
     }
-    // v4 → v6: payment modes are UPI, CASH and Account Transfer (EMI removed, GPAY labels folded into UPI)
-    rec = { ...rec, v: SCHEMA, payments: (rec.payments || []).map(p => ({ ...p, mode: normalizeMode(p.mode) })) };
-    if (rec.voidedPayments) rec.voidedPayments = rec.voidedPayments.map(p => ({ ...p, mode: normalizeMode(p.mode) }));
+    // v4 → v6: old mode names folded into UPI / Cash / Account Transfer (EMI removed, GPAY labels → UPI)
+    rec = { ...rec, v: SCHEMA, payments: (rec.payments || []).map(p => ({ ...p, mode: legacyMode(p.mode) })) };
+    if (rec.voidedPayments) rec.voidedPayments = rec.voidedPayments.map(p => ({ ...p, mode: legacyMode(p.mode) }));
     await db.put('works', rec);
     Object.keys(w).forEach(k => delete w[k]); Object.assign(w, rec);
   }
 
   for (const e of state.expenses.filter(e => (+e.v || 0) < 4)) {
     const rec = { ...e, v: 4 };
-    if (rec.mode) rec.mode = normalizeMode(rec.mode);
+    if (rec.mode) rec.mode = legacyMode(rec.mode);
     if (rec.category === 'Consumables / Maintenance') { rec.category = EXP.stock; rec.stockType = 'General Consumable'; }
     rec.title ||= rec.category === EXP.elec ? 'Electricity bill' : rec.category === EXP.rent ? 'Studio rent' : (rec.note || rec.category);
     if (rec.category === EXP.rent && !rec.rentMonth) rec.rentMonth = (rec.date || todayISO()).slice(0, 7);
@@ -304,7 +337,7 @@ export function slotEnd(w) {
 export async function saveWork(work, images = {}) {
   const prev = work.id ? getWork(work.id) : null;
   const base = { needles: [], colours: [], estNeedles: [], estColours: [], reschedules: [], ...work, v: SCHEMA };
-  base.payments = (base.payments || []).filter(p => +p.amount > 0).map(p => ({ id: p.id || uid(), date: p.date || todayISO(), amount: Math.round(+p.amount), mode: normalizeMode(p.mode || 'CASH'), type: p.type || 'payment' }));
+  base.payments = (base.payments || []).filter(p => +p.amount > 0).map(p => ({ id: p.id || uid(), date: p.date || todayISO(), amount: Math.round(+p.amount), mode: normalizeMode(p.mode), type: p.type || 'payment' }));
   base.charge = Math.max(0, Math.round(+base.charge || 0));
   base.estCharge = Math.max(0, Math.round(+base.estCharge || 0));
   base.discount = Math.max(0, Math.round(+base.discount || 0));

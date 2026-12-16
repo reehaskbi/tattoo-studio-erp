@@ -917,6 +917,7 @@ body.is-locked .shell, body.is-locked .bottom-nav { visibility: hidden; }
 .mchip { display: inline-flex; align-items: center; gap: 2px; padding: 3px 4px 3px 10px; border-radius: 99px; background: var(--soft); font-size: 13px; font-weight: 600; }
 .mchip button, .mlock { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 0; background: none; color: var(--muted); cursor: pointer; }
 .mchip button:hover { background: var(--red-soft); color: var(--red); }
+.mchip .mchip-edit:hover { background: var(--accent-soft); color: var(--accent); }
 .mlock { cursor: default; color: var(--faint); }
 .master-add { display: flex; gap: 6px; }
 .master-add input { height: 34px !important; font-size: 13.5px !important; }

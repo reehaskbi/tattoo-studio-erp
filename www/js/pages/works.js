@@ -3,7 +3,7 @@
 import {
   state, getClient, clientName, getWork, saveWork, deleteWork, getImage, paidOf, advanceOf, finalPayments, balanceOf, amountOf,
   workTitle, workEnd, workDays, needlesList, coloursList, stockState, daysBetween, todayISO, addDaysISO, thumbOf, isOverdue,
-  rescheduleWork, master, slotEnd, STATUSES, STATUS_LONG, PAYMENT_MODES, normalizeMode, cancelWork, restoreWork, cancelBadge, CANCEL_BY,
+  rescheduleWork, master, slotEnd, STATUSES, STATUS_LONG, paymentModes, modeChoices, normalizeMode, cancelWork, restoreWork, cancelBadge, CANCEL_BY,
   payStage, voidPayment, editPayment, netChargeOf, estimateBreakdown,
 } from '../store.js';
 import {
@@ -476,7 +476,7 @@ export async function renderWorkForm(root, id) {
       $(`[data-locked="${k}"]`, root).innerHTML = list.map(lockedRow).join('');
       $(`[data-drafts="${k}"]`, root).innerHTML = drafts.map((p, i) => `<div class="split-row is-new" data-list="${k}" data-i="${i}">
         <input type="number" inputmode="numeric" min="0" placeholder="Amount ₹" aria-label="Amount" data-k="amount" value="${esc(p.amount || '')}">
-        <select aria-label="Payment mode" data-k="mode">${PAYMENT_MODES.map(m => `<option ${p.mode === m ? 'selected' : ''}>${m}</option>`).join('')}</select>
+        <select aria-label="Payment mode" data-k="mode">${modeChoices(p.mode).map(m => `<option ${p.mode === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>
         <input type="date" aria-label="Payment date" data-k="date" value="${esc(p.date || todayISO())}">
         ${iconBtn('x', 'Remove this new entry', `data-rm-draft="${k}:${i}"`, 'danger')}
       </div>`).join('') + (drafts.length ? `<p class="hint-text draft-hint">New entr${drafts.length > 1 ? 'ies are' : 'y is'} recorded when you save the work.</p>` : '')
@@ -492,7 +492,7 @@ export async function renderWorkForm(root, id) {
   for (const k of ['adv', 'pay']) { const h = $(`[data-drafts="${k}"]`, root); h.addEventListener('input', onDraft); h.addEventListener('change', onDraft); }
   const addDraft = k => {
     const rest = k === 'pay' ? Math.max(0, billNow().bal) : 0;
-    const last = DRAFTS[k].at(-1)?.mode || (k === 'adv' ? savedAdv() : savedFinal()).at(-1)?.mode || PAYMENT_MODES[0];
+    const last = DRAFTS[k].at(-1)?.mode || (k === 'adv' ? savedAdv() : savedFinal()).at(-1)?.mode || paymentModes()[0];
     DRAFTS[k].push({ amount: rest || '', mode: normalizeMode(last), date: todayISO() });
     paintPayments(); recalc();
     $$(`[data-drafts="${k}"] [data-k=amount]`, root).at(-1)?.focus();
@@ -527,7 +527,7 @@ export async function renderWorkForm(root, id) {
             <div class="field"><label for="pe-a">Amount (₹)</label><input id="pe-a" type="number" inputmode="numeric" min="1" name="amount" value="${+p.amount || ''}"></div>
             <div class="field"><label for="pe-d">Date</label><input id="pe-d" type="date" name="date" value="${esc(p.date)}"></div>
           </div>
-          <div class="field"><label>Payment Mode</label><div class="pills" role="radiogroup" aria-label="Payment mode">${PAYMENT_MODES.map(mo =>
+          <div class="field"><label>Payment Mode</label><div class="pills" role="radiogroup" aria-label="Payment mode">${modeChoices(p.mode).map(mo =>
             `<label class="pill-radio"><input type="radio" name="mode" value="${esc(mo)}" ${mo === p.mode ? 'checked' : ''}><span>${esc(mo)}</span></label>`).join('')}</div></div>
           <p class="small muted">Stage: <b>${esc(stg)}</b></p>
         </form>`,

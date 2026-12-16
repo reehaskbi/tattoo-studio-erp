@@ -1,9 +1,20 @@
 // App version and release notes (shown in Settings → About & release notes).
 // When releasing: bump APP_VERSION, add an entry at the top of RELEASES, and bump VERSION in sw.js.
 
-export const APP_VERSION = '2.8.3';
+export const APP_VERSION = '2.9.0';
 
 export const RELEASES = [
+  {
+    version: '2.9.0',
+    date: '2026-12-16',
+    title: 'Payment methods you control',
+    notes: [
+      'Account Transfer is no longer a built-in payment method. UPI and Cash are the defaults.',
+      'Settings → Custom masters has a new Payment methods list. Add your own (Card, Bank Transfer, Wallet…), rename them, or remove them.',
+      'Every payment picker, the Reports totals, the Transaction log filters and the log PDF follow that list.',
+      'Payments recorded earlier with a method that is not in the list keep their label. Reports count them under Other methods so totals still add up.',
+    ],
+  },
   {
     version: '2.8.3',
     date: '2026-12-16',

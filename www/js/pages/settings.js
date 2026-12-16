@@ -1,4 +1,4 @@
-import { state, eraseAllData, saveSetting, master, addMasterValue, removeMasterValue, LOCKED_MASTERS } from '../store.js';
+import { state, eraseAllData, saveSetting, master, addMasterValue, removeMasterValue, renamePaymentMode, LOCKED_MASTERS } from '../store.js';
 import { esc, $, $$, toast, confirmDialog, alertDialog, fmtDate, modal, setFieldError, pageHead, brandMark } from '../ui.js';
 import { createBackup, inspectBackup, restoreBackup } from '../backup.js';
 import { installPrompt, promptInstall, refreshShell, themePref, setTheme } from '../app.js';
@@ -44,7 +44,7 @@ export async function renderSettings(root) {
         </form>
 
 
-        <section class="card settings-section" id="st-masters"><div class="card-head"><div><h2>Custom masters</h2><div class="sub">Lists used in the Works, Accessories and Expenses forms. Removing a value does not change records that already use it.</div></div></div>
+        <section class="card settings-section" id="st-masters"><div class="card-head"><div><h2>Custom masters</h2><div class="sub">Lists used in the Works, Accessories, Expenses and Reports screens. Removing a value does not change records that already use it.</div></div></div>
           <div class="masters" data-masters></div></section>
 
         <section class="card settings-section" id="st-look"><div class="card-head"><div><h2>Appearance</h2><div class="sub">Saved on this device.</div></div></div>
@@ -176,7 +176,9 @@ const MASTERS = [
   ['needleConfigs', 'Needle configurations', 'e.g. CM'],
   ['needleGauges', 'Needle gauges', 'e.g. 07'],
   ['needleCounts', 'Needle counts', 'e.g. 18'],
+  ['paymentModes', 'Payment methods', 'e.g. Card, Bank Transfer'],
 ];
+const LOCK_NOTE = { expenseCategories: 'Built in: it has its own form and summary', paymentModes: 'Built in payment method' };
 
 /** Chip lists with remove buttons and an add box, one per master list. */
 function paintMasters(host) {
@@ -184,14 +186,16 @@ function paintMasters(host) {
     const locked = LOCKED_MASTERS[key] || [], list = master(key);
     return `<div class="master" data-key="${key}">
       <div class="master-head"><b>${label}</b><span class="small muted">${list.length}</span></div>
-      <div class="master-chips">${list.map(v => `<span class="mchip">${esc(v)}${locked.includes(v) ? `<span class="mlock" title="Built in: it has its own form and summary">${icon('lock', 12)}</span>`
-        : list.length > 1 ? `<button type="button" aria-label="Remove ${esc(v)}" data-rm="${esc(v)}">${icon('x', 13)}</button>` : ''}</span>`).join('')}</div>
-      <form class="master-add" novalidate><input name="v" placeholder="${ph}" aria-label="Add to ${label}" autocomplete="off" maxlength="${key.startsWith('needle') ? 4 : 40}"><button class="btn btn-sm" type="submit">${icon('plus', 14)} Add</button></form>
+      <div class="master-chips">${list.map(v => `<span class="mchip">${esc(v)}${locked.includes(v) ? `<span class="mlock" title="${LOCK_NOTE[key] || 'Built in'}">${icon('lock', 12)}</span>`
+        : (key === 'paymentModes' ? `<button type="button" class="mchip-edit" aria-label="Rename ${esc(v)}" data-ren="${esc(v)}">${icon('edit', 12)}</button>` : '')
+          + (list.length > 1 ? `<button type="button" aria-label="Remove ${esc(v)}" data-rm="${esc(v)}">${icon('x', 13)}</button>` : '')}</span>`).join('')}</div>
+      <form class="master-add" novalidate><input name="v" placeholder="${ph}" aria-label="Add to ${label}" autocomplete="off" maxlength="${key.startsWith('needle') ? 4 : 40}"><button class="btn btn-sm" type="submit">${icon('plus', 14)} ${key === 'paymentModes' ? 'Add Payment Method' : 'Add'}</button></form>
     </div>`;
   }).join('');
   $$('.master', host).forEach(box => {
     const key = box.dataset.key;
     $$('[data-rm]', box).forEach(b => b.onclick = async () => { await removeMasterValue(key, b.dataset.rm); toast(`“${b.dataset.rm}” removed`); paintMasters(host); });
+    $$('[data-ren]', box).forEach(b => b.onclick = () => renameModeDialog(b.dataset.ren, () => paintMasters(host)));
     $('form', box).onsubmit = async e => {
       e.preventDefault();
       let v = e.target.elements.v.value.trim();
@@ -201,11 +205,33 @@ function paintMasters(host) {
         v = v.padStart(2, '0');
       }
       if (key === 'needleConfigs') v = v.toUpperCase();
+      const had = master(key).find(x => x.toLowerCase() === v.toLowerCase());
+      if (had) { toast(`“${had}” is already in the list`); return; }
       const saved = await addMasterValue(key, v);
       toast(`“${saved}” added`); paintMasters(host);
       $(`[data-key="${key}"] input`, host)?.focus();
     };
   });
+}
+
+/** Rename a custom payment method; payments already recorded with it follow the new name. */
+function renameModeDialog(from, done) {
+  const m = modal({
+    title: 'Rename payment method',
+    body: `<form class="form" data-f novalidate><div class="field"><label for="pm-name">Name</label><input id="pm-name" name="name" value="${esc(from)}" maxlength="40" autocomplete="off"></div>
+      <p class="small muted">Payments and expenses already recorded as “${esc(from)}” are renamed too.</p></form>`,
+    footer: `<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-ok>${icon('check', 15)} Save</button>`,
+  });
+  const f = $('[data-f]', m.el), input = f.elements.name;
+  input.focus(); input.select();
+  const save = async () => {
+    const to = input.value.trim();
+    if (!to) return setFieldError(f, 'name', 'Enter a name');
+    try { const saved = await renamePaymentMode(from, to); m.close(); if (saved !== from) toast(`Renamed to “${saved}”`); done(); }
+    catch (err) { setFieldError(f, 'name', err.message); }
+  };
+  $('[data-ok]', m.el).onclick = save;
+  f.onsubmit = e => { e.preventDefault(); save(); };
 }
 
 /** Set / change / remove the PIN. Changing or removing needs the current PIN. */
