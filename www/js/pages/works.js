@@ -227,8 +227,7 @@ export async function renderWorkForm(root, id) {
   const cats = [...new Set([...master('tattooCategories'), v.category].filter(Boolean))];
 
   root.innerHTML = `
-    ${pageHead(existing ? 'Edit work' : 'Add work', { sub: existing ? `${esc(workTitle(v))} · ${esc(clientName(getClient(v.clientId)))}` : 'Start with an enquiry, then book it and complete it.',
-      actions: `<a class="btn" href="#/works">${icon('left', 16)} Back</a>` })}
+    ${pageHead(existing ? 'Edit work' : 'Add work', { sub: existing ? `${esc(workTitle(v))} · ${esc(clientName(getClient(v.clientId)))}` : 'Start with an enquiry, then book it and complete it.' })}
     ${isCancelled ? `<div class="cancel-banner">${icon('ban', 18)}<div><b>${esc(cancelBadge(existing))}</b><span class="small">${esc(CANCEL_BY[existing.cancel?.by] || CANCEL_BY.party)} on ${fmtDate((existing.cancel?.at || existing.updatedAt || '').slice(0, 10))}${existing.cancel?.note ? ` · ${esc(existing.cancel.note)}` : ''}. The slot is released and it is not counted on the calendar.</span></div><button type="button" class="btn btn-sm" data-restore>${icon('repeat', 15)} Restore to ${esc(STATUS_LONG[existing.cancel?.from || 'estimate'])}</button></div>` : ''}
     <form class="work-form" novalidate data-form>
       <section class="card form-sec">

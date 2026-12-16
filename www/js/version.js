@@ -1,9 +1,18 @@
 // App version and release notes (shown in Settings → About & release notes).
 // When releasing: bump APP_VERSION, add an entry at the top of RELEASES, and bump VERSION in sw.js.
 
-export const APP_VERSION = '2.3.2';
+export const APP_VERSION = '2.3.3';
 
 export const RELEASES = [
+  {
+    version: '2.3.3',
+    date: '2026-12-16',
+    title: 'No duplicate Back button on the work form',
+    notes: [
+      'Add work and Edit work no longer show a Back button at the top, on phones or computers. Use Back in the bottom action bar, next to Cancel, Save and Share.',
+      'The form now starts right under the page title and subtitle.',
+    ],
+  },
   {
     version: '2.3.2',
     date: '2026-12-16',
