@@ -60,8 +60,9 @@ function route(keepScroll = false) {
     const inMore = ['accessories', 'reports', 'settings', 'studio'].includes(section);
     $$('[data-more-btn]').forEach(b => b.classList.toggle('active', inMore));
     $$('[data-nav]').forEach(a => { const on = a.dataset.nav === section || (a.dataset.navAlso || '').split(' ').includes(section); a.classList.toggle('active', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-    // phone bar: the Studio tab groups Expenses, Reports and Accessories
-    $$('[data-studio-btn]').forEach(b => b.classList.toggle('active', STUDIO_GROUP.includes(section)));
+    // phone bar: Accounts groups Expenses, Reports and Accessories; Settings covers Settings and Studio Profile
+    $$('[data-accounts-btn]').forEach(b => b.classList.toggle('active', ACCOUNTS_GROUP.includes(section)));
+    $$('[data-settings-btn]').forEach(b => b.classList.toggle('active', SETTINGS_GROUP.includes(section)));
     document.body.dataset.page = section;
     if (keepScroll !== true) { window.scrollTo(0, 0); root.classList.remove('enter'); void root.offsetWidth; root.classList.add('enter'); }
     fn(root, m[1]);
@@ -134,26 +135,46 @@ function wireShell() {
   });
   wireSearch();
   $$('[data-more-btn]').forEach(b => b.onclick = openMoreDrawer);
-  $$('[data-studio-btn]').forEach(b => b.onclick = openStudioDrawer);
+  $$('[data-accounts-btn]').forEach(b => b.onclick = openAccountsSheet);
+  $$('[data-settings-btn]').forEach(b => b.onclick = openSettingsSheet);
 }
 
-const STUDIO_GROUP = ['expenses', 'reports', 'accessories'];
-/** Phone slide-up sheet for the Studio tab: only the three grouped operations modules. */
-function openStudioDrawer() {
-  const low = lowNeedles().length + lowColours().length, od = pendingWorks().filter(isOverdue).length;
-  const here = (location.hash || '').split('?')[0].split('/')[1];
-  const item = (key, ic, label, sub, badge = 0) => `<a class="more-item ${here === key ? 'is-here' : ''}" href="#/${key}" ${here === key ? 'aria-current="page"' : ''}>${icon(ic, 20)}<span><b>${label}</b><span>${sub}</span></span>${badge ? `<em class="count alert">${badge}</em>` : ''}</a>`;
+const ACCOUNTS_GROUP = ['expenses', 'reports', 'accessories'];
+const SETTINGS_GROUP = ['settings', 'studio'];
+
+/** Phone slide-up sheet: a grid of icon + title tiles. items: [href, icon, title, badge?] */
+function openTileSheet(title, label, items) {
+  const here = (location.hash || '#/home').split('?')[0];
   const m = modal({
-    title: 'Studio',
-    subtitle: 'Operations',
+    title,
     drawer: true,
-    body: `<nav class="more-grid studio-grid" aria-label="Studio operations">
-      ${item('expenses', 'bolt', 'Expenses', 'Electricity, rent, stock purchases & studio bills')}
-      ${item('reports', 'chart', 'Reports', 'Payment modes, pending balances & transaction log', od)}
-      ${item('accessories', 'package', 'Accessories', 'Needles & colours inventory', low)}
-    </nav>`,
+    body: `<nav class="tile-grid" aria-label="${label}">${items.map(([href, ic, t, badge = 0]) => {
+      const on = href === here;
+      return `<a class="tile ${on ? 'is-here' : ''}" href="${href}" ${on ? 'aria-current="page"' : ''}><span class="tile-ic">${icon(ic, 22)}</span><b>${t}</b>${badge ? `<em class="count alert">${badge}</em>` : ''}</a>`;
+    }).join('')}</nav>`,
   });
   $$('a', m.el).forEach(a => a.addEventListener('click', () => m.close()));
+}
+function openAccountsSheet() {
+  const low = lowNeedles().length + lowColours().length, od = pendingWorks().filter(isOverdue).length;
+  openTileSheet('Accounts', 'Accounts', [
+    ['#/expenses', 'bolt', 'Expenses'],
+    ['#/reports', 'chart', 'Reports', od],
+    ['#/accessories', 'package', 'Accessories', low],
+  ]);
+}
+/** Each tile opens its Settings section directly (Settings scrolls to ?s=<section>). */
+function openSettingsSheet() {
+  openTileSheet('Settings', 'Settings sections', [
+    ['#/studio', 'building', 'Studio Profile'],
+    ['#/settings?s=rules', 'sliders', 'Business Rules'],
+    ['#/settings?s=masters', 'list', 'Custom Masters'],
+    ['#/settings?s=look', 'sun', 'Appearance'],
+    ['#/settings?s=lock', 'lock', 'App Lock'],
+    ['#/settings?s=backup', 'database', 'Backup & Restore'],
+    ['#/settings?s=data', 'sparkles', 'Demo Data'],
+    ['#/settings?s=about', 'history', 'Release Notes'],
+  ]);
 }
 
 /** Phone drawer with every module (the bottom bar has room for four plus More). */

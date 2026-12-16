@@ -1,9 +1,20 @@
 // App version and release notes (shown in Settings → About & release notes).
 // When releasing: bump APP_VERSION, add an entry at the top of RELEASES, and bump VERSION in sw.js.
 
-export const APP_VERSION = '2.2.2';
+export const APP_VERSION = '2.3.0';
 
 export const RELEASES = [
+  {
+    version: '2.3.0',
+    date: '2026-12-16',
+    title: 'Accounts tab & icon-grid sheets',
+    notes: [
+      'Phone bottom bar, left to right: Home, Clients, Works, Accounts and Settings. Accounts replaces the Studio tab.',
+      'Accounts opens a slide-up sheet of icon tiles: Expenses, Reports and Accessories, with alert counts for overdue balances and low stock.',
+      'Settings on the bottom bar opens a matching sheet of icon tiles: Studio Profile, Business Rules, Custom Masters, Appearance, App Lock, Backup & Restore, Demo Data and Release Notes. Each tile opens that section directly.',
+      'Tiles show only an icon and a short title. The desktop and tablet layout is unchanged.',
+    ],
+  },
   {
     version: '2.2.2',
     date: '2026-12-16',

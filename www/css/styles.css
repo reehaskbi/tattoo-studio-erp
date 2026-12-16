@@ -1115,3 +1115,16 @@ body.is-locked .shell, body.is-locked .bottom-nav { visibility: hidden; }
 .foot-acts { display: flex; gap: 8px; flex: 1; justify-content: flex-end; }
 .pay-edit .pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .pay-edit .pill-radio span { letter-spacing: 0; padding: 8px 14px; }
+
+/* ---- v2.3.0 · Phone slide-up sheets: icon + title tile grid (Accounts, Settings) ---- */
+.tile-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-bottom: 6px; }
+.tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 92px; padding: 14px 6px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); text-align: center; }
+.tile:hover { text-decoration: none; background: var(--soft); }
+.tile:active { transform: scale(.97); }
+.tile-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-d); }
+.tile b { font-size: 12.5px; font-weight: 600; line-height: 1.2; }
+.tile .count { position: absolute; top: 7px; right: 7px; }
+.tile.is-here { border-color: var(--accent); background: var(--accent-soft); }
+.tile.is-here .tile-ic { background: var(--card); }
+@media (max-width: 340px) { .tile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.settings-section, #st-about { scroll-margin-top: 84px; }
