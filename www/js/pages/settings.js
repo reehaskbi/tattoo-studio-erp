@@ -1,4 +1,4 @@
-import { state, saveSetting, hasDemo, removeDemo, loadAll, master, addMasterValue, removeMasterValue, LOCKED_MASTERS } from '../store.js';
+import { state, saveSetting, master, addMasterValue, removeMasterValue, LOCKED_MASTERS } from '../store.js';
 import { esc, $, $$, toast, confirmDialog, alertDialog, fmtDate, modal, setFieldError, pageHead, brandMark } from '../ui.js';
 import { createBackup, inspectBackup, restoreBackup } from '../backup.js';
 import { installPrompt, promptInstall, refreshShell, themePref, setTheme } from '../app.js';
@@ -20,7 +20,6 @@ export async function renderSettings(root) {
         <a href="#st-look" data-jump>${icon('sun', 15)} Appearance</a>
         <a href="#st-lock" data-jump>${icon('lock', 15)} App lock</a>
         <a href="#st-backup" data-jump>${icon('database', 15)} Backup & restore</a>
-        <a href="#st-data" data-jump>${icon('sparkles', 15)} Demo data</a>
         <a href="#st-about" data-jump>${icon('list', 15)} Release notes <span class="version-badge sm">v${APP_VERSION}</span></a>
       </nav>
       <div class="stack">
@@ -73,12 +72,6 @@ export async function renderSettings(root) {
           </div>
           <div id="storageInfo" class="small muted" style="margin-top:10px"></div></section>
 
-        <section class="card settings-section" id="st-data"><div class="card-head"><div><h2>Demonstration data</h2><div class="sub">Explore the app with realistic sample records.</div></div>
-          ${hasDemo() ? '<span class="pill" style="background:var(--info-soft);color:var(--info)">Loaded</span>' : ''}</div>
-          <p>Sample clients, works, needles, colours and expenses. Every sample record is tagged <span class="tag-demo" style="margin:0">Demo</span>, and invoices say they are not real transactions. Your own records are never touched.</p>
-          <div class="form-actions left">
-            ${hasDemo() ? `<button class="btn btn-danger-ghost" data-rmdemo>${icon('trash', 15)} Remove demo data</button>` : `<button class="btn btn-primary" data-demo>${icon('sparkles', 15)} Load demo data</button>`}
-          </div></section>
 
         ${aboutCard()}
 
@@ -146,23 +139,6 @@ export async function renderSettings(root) {
     } catch (err) { alertDialog('Restore failed', err.message); }
   };
 
-  const demo = $('[data-demo]', root);
-  if (demo) demo.onclick = async () => {
-    demo.disabled = true;
-    const { loadDemo } = await import('../demo.js');
-    try {
-      await loadDemo(p => { demo.textContent = `Loading… ${p}%`; });
-      await loadAll();
-      toast('Demo data loaded');
-      location.hash = '#/home';
-    } catch (err) { console.error(err); alertDialog('Could not load demo data', err.message); demo.disabled = false; }
-  };
-  const rmDemo = $('[data-rmdemo]', root);
-  if (rmDemo) rmDemo.onclick = async () => {
-    if (!(await confirmDialog('Remove all demonstration records? Your own records are kept.', { okText: 'Remove demo data' }))) return;
-    await removeDemo(); await loadAll();
-    toast('Demo data removed'); renderSettings(root); refreshShell();
-  };
 
   const inst = $('[data-install]', root);
   if (inst) inst.onclick = async () => { await promptInstall(); $('#installCard', root).hidden = true; };

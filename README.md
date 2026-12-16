@@ -10,7 +10,7 @@ No build step and no dependencies. The app is plain HTML/CSS/JavaScript in `www/
 ```
 node serve.js
 ```
-Open http://localhost:5173. To explore, open **Settings & backup → Demo data → Load demo data**. Every sample record is tagged "Demo", and they can all be removed in one step.
+Open http://localhost:5173. The app starts empty; add real clients, works, needles and colours as you go.
 
 ## Live site
 
@@ -55,7 +55,7 @@ Phones (under 768px): bottom bar with Home, Clients, Works and **Accounts** (a s
   - Maintenance, Other and custom categories: note and `+ Add Custom Field` key/value pairs.
   The ledger has category filters and a short detail line for each expense.
 - **Reports:** Today / This Week / This Month / This Year / Custom Range; total billed, total collected, UPI, CASH and Account Transfer totals, advances, total receivable; pending balances ledger (promised date, overdue flag, WhatsApp reminder, Record payment); transaction log (date, client, work, Advance / Final, mode, amount).
-- **Settings:** business rules, **Custom masters** (needle configurations, gauges, counts, tattoo categories, expense categories; the three expense categories with their own forms are locked), appearance, app lock, backup, demo data. **Studio Profile** holds the logo, address, contact, UPI and the text printed on PDFs.
+- **Settings:** business rules, **Custom masters** (needle configurations, gauges, counts, tattoo categories, expense categories; the three expense categories with their own forms are locked), appearance, app lock, backup & restore. **Studio Profile** holds the logo, address, contact, UPI and the text printed on PDFs.
 
 ## Behaviour notes
 
@@ -103,7 +103,7 @@ www/
   js/clientform.js      add/edit client modal with duplicate-mobile check
   js/cropper.js         square image crop with live preview
   js/chart.js           revenue bars + target line (canvas)
-  js/demo.js, backup.js, lock.js, icons.js
+  js/backup.js, lock.js, icons.js
   js/docs.js            estimate / booking / invoice PDF pages
   js/colors.js          colour name ↔ hex for the Add Colour form
   js/pages/*.js         dashboard, clients, works, accessories, expenses, reports, settings, studio

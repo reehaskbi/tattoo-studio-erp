@@ -1,5 +1,5 @@
 // App shell: router, sidebar / bottom nav, header search, notifications, PWA install.
-import { loadAll, state, clientName, getClient, workTitle, lowNeedles, lowColours, upcomingBookings, hasDemo, todayISO, pendingWorks, isOverdue, balanceOf } from './store.js';
+import { loadAll, state, clientName, getClient, workTitle, lowNeedles, lowColours, upcomingBookings, hasDemo, removeDemo, todayISO, pendingWorks, isOverdue, balanceOf } from './store.js';
 import { requestPersistence } from './db.js';
 import { $, $$, esc, fmtDay, fmtTime, fmtDate, money, brandMark, modal } from './ui.js';
 import { icon } from './icons.js';
@@ -87,7 +87,6 @@ export function refreshShell() {
   const btn = $('#notifBtn');
   btn.innerHTML = icon('bell') + (list.length ? `<span class="badge-dot">${list.length > 9 ? '9+' : list.length}</span>` : '');
   btn.setAttribute('aria-label', `Notifications (${list.length})`);
-  $('[data-demo-flag]').hidden = !hasDemo();
 }
 
 function notifications() {
@@ -264,6 +263,8 @@ export async function promptInstall() {
 
 async function start() {
   await loadAll();
+  // Production: sample records from the old Demo data tool are removed; the studio's own records are never touched.
+  if (hasDemo()) await removeDemo();
   wireShell();
   await lockNow();
   initAutoLock();

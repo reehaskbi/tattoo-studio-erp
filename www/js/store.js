@@ -541,7 +541,7 @@ export async function deleteExpense(id) {
   await remove('expenses', state.expenses, id);
 }
 
-// ---------- Demo data ----------
+// ---------- Leftover demo records (old Demo data tool; removed automatically on start) ----------
 export const hasDemo = () => ['clients', 'works', 'inventory', 'expenses'].some(k => state[k].some(r => r.demo));
 export async function removeDemo() {
   for (const w of state.works.filter(w => w.demo)) { await db.delete('images', w.id); await db.delete('images', `${w.id}:final`); }

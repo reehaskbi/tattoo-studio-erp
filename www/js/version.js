@@ -1,9 +1,19 @@
 // App version and release notes (shown in Settings → About & release notes).
 // When releasing: bump APP_VERSION, add an entry at the top of RELEASES, and bump VERSION in sw.js.
 
-export const APP_VERSION = '2.7.0';
+export const APP_VERSION = '2.8.0';
 
 export const RELEASES = [
+  {
+    version: '2.8.0',
+    date: '2026-12-16',
+    title: 'Production launch: demo data removed',
+    notes: [
+      'The Demo data tool is gone from Settings, and the DEMO badge is gone from the header.',
+      'Any sample records left from the old Demo data tool are removed automatically when the app opens. Records you entered yourself are never touched.',
+      'A new device starts completely empty, ready for real studio entries.',
+    ],
+  },
   {
     version: '2.7.0',
     date: '2026-12-16',
