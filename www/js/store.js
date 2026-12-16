@@ -11,6 +11,9 @@ export const DEFAULT_SETTINGS = {
   currency: '₹',
   monthlyTarget: 150000,
   dailyRate: 6000,
+  // area-based estimate calculator (Works → Enquiry / Estimate)
+  areaUnit: 'sq. in',
+  areaRate: 0,
   workdayHours: 8,
   lowStockLevel: 5,
   colourLowLevel: 1,

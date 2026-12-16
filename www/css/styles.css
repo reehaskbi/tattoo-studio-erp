@@ -1185,3 +1185,17 @@ body.is-locked .shell, body.is-locked .bottom-nav { visibility: hidden; }
   .bottom-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (min-width: 768px) { .modal-backdrop.is-topdrawer { display: none; } }
+
+/* ---- v2.4.0 · Area-based estimate calculator (Works → Enquiry / Estimate) ---- */
+.affix { position: relative; display: block; min-width: 0; }
+.affix > input { width: 100%; }
+.affix .affix-suf, .affix .affix-pre { position: absolute; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.affix .affix-suf { right: 8px; background: var(--soft); border-radius: 7px; padding: 3px 8px; font-weight: 500; }
+.affix .affix-pre { left: 12px; font-size: 15px; color: var(--ink-2); }
+.affix > input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]) { padding-right: 70px; }
+.affix.has-pre > input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]) { padding-left: 30px; padding-right: 12px; }
+.area-hint { display: block; margin: -6px 0 0; line-height: 1.45; }
+.area-hint .ic { display: inline-block; vertical-align: -2px; margin-right: 4px; }
+.area-hint .link-btn { font-size: 12.5px; font-weight: 600; padding: 0; margin-left: 6px; text-decoration: underline; text-underline-offset: 2px; }
+.affix input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+.affix input[type=number]::-webkit-inner-spin-button, .affix input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }

@@ -38,6 +38,8 @@ export async function renderSettings(root) {
               <div class="field"><label for="s-low">Needle low-stock alert at</label><input id="s-low" name="lowStockLevel" type="number" min="0" value="${esc(s.lowStockLevel)}"><span class="hint-text">Unless a needle has its own level.</span></div>
               <div class="field"><label for="s-clow">Colour low-stock alert at (bottles)</label><input id="s-clow" name="colourLowLevel" type="number" min="0" value="${esc(s.colourLowLevel)}"></div>
               <div class="field"><label for="s-cur">Currency symbol</label><input id="s-cur" name="currency" value="${esc(s.currency)}" maxlength="4"></div>
+              <div class="field"><label for="s-aunit">Tattoo area unit</label><select id="s-aunit" name="areaUnit">${['sq. in', 'sq. cm'].map(u => `<option ${(s.areaUnit || 'sq. in') === u ? 'selected' : ''}>${u}</option>`).join('')}</select><span class="hint-text">Used by the estimate calculator on new works.</span></div>
+              <div class="field"><label for="s-arate">Default rate per area (${esc(s.currency)})</label><input id="s-arate" name="areaRate" type="number" min="0" value="${esc(+s.areaRate || '')}" placeholder="e.g. 500"><span class="hint-text">Fills Rate per area on new works; change it per work.</span></div>
             </div></div></section>
           <div class="form-actions"><button class="btn btn-primary" type="submit">Save settings</button></div>
         </form>
@@ -98,6 +100,8 @@ export async function renderSettings(root) {
     await saveSetting('currency', f.currency.value.trim());
     await saveSetting('monthlyTarget', Math.max(0, +f.monthlyTarget.value || 0));
     await saveSetting('dailyRate', Math.max(0, +f.dailyRate.value || 0));
+    await saveSetting('areaUnit', f.areaUnit.value === 'sq. cm' ? 'sq. cm' : 'sq. in');
+    await saveSetting('areaRate', Math.max(0, +f.areaRate.value || 0));
     await saveSetting('workdayHours', wd);
     await saveSetting('colourLowLevel', Math.max(0, +f.colourLowLevel.value || 0));
     await saveSetting('lowStockLevel', Math.max(0, +f.lowStockLevel.value || 0));

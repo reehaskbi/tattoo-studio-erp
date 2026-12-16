@@ -330,6 +330,19 @@ function summaryPair(sh, left, right) {
   sh.y += h + 18;
 }
 
+/** Area × rate breakdown for the estimate total (only when an area was entered). */
+function areaRows(w) {
+  const a = +w.area, r = +w.areaRate, u = w.areaUnit || 'sq. in';
+  if (!(a > 0)) return [];
+  const rows = [['Tattoo area', `${a} ${u}`]];
+  if (r > 0) {
+    rows.push([`Rate per ${u}`, money(r)]);
+    const calc = Math.round(a * r);
+    if (calc !== (+w.estCharge || 0)) rows.push([`Area × rate`, money(calc)]);
+  }
+  return rows;
+}
+
 const upiLine = (s, what) => s.upiId ? [{ s: `UPI for ${what}: ${s.upiId}`, bold: true }] : [];
 
 // ---------------- estimate ----------------
@@ -348,7 +361,7 @@ export async function renderEstimate(w) {
   scopeTable(sh, w);
   summaryPair(sh,
     { title: 'Booking & advance', text: [{ s: 'A booking advance confirms your appointment and is adjusted against the final bill. The final price may change if the design, size or placement changes.' }, ...upiLine(s, 'advance')] },
-    { rows: [], totalLabel: 'TOTAL ESTIMATED COST', total: money(w.estCharge) });
+    { rows: areaRows(w), totalLabel: 'TOTAL ESTIMATED COST', total: money(w.estCharge) });
   noteBox(sh, 'Studio terms', s.estimateTerms);
   closing(sh, s.estimateClosingTitle, s.estimateClosingNote, { sign: `— ${s.ownerName || s.studioName}, ${s.studioName}` });
   pageFooters(sh, w);

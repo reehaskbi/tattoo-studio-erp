@@ -1,9 +1,20 @@
 // App version and release notes (shown in Settings → About & release notes).
 // When releasing: bump APP_VERSION, add an entry at the top of RELEASES, and bump VERSION in sw.js.
 
-export const APP_VERSION = '2.3.3';
+export const APP_VERSION = '2.4.0';
 
 export const RELEASES = [
+  {
+    version: '2.4.0',
+    date: '2026-12-16',
+    title: 'Area-based estimate calculator',
+    notes: [
+      'Enquiry / Estimate has a new row under Description: Tattoo area (sq. in or sq. cm) and Rate per area (₹).',
+      'Estimated charge fills in automatically as area × rate. Type your own figure for a flat or rounded quote; it is kept, and "Use calculated" switches back.',
+      'Settings → Business rules sets the area unit and a default rate per area, which fills in on new works and can be changed per work.',
+      'The Estimate PDF shows the tattoo area and rate in its total box whenever an area is entered.',
+    ],
+  },
   {
     version: '2.3.3',
     date: '2026-12-16',

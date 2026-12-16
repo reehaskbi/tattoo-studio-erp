@@ -203,6 +203,7 @@ export async function renderWorkForm(root, id) {
   const v = existing ? { ...existing } : {
     clientId: params.get('client') || '', status: date ? 'scheduled' : 'estimate', category: '', description: '',
     startDate: date, endDate: date, startTime: '', endTime: '', estHours: '', estCharge: '', actualMins: '',
+    area: '', areaRate: +state.settings.areaRate || '', areaUnit: state.settings.areaUnit || 'sq. in', estManual: false,
     estNeedles: [], estColours: [], needles: [], colours: [], charge: '', discount: 0, payments: [], balanceDueDate: '', note: '', reschedules: [],
   };
   const wasDone = existing?.status === 'completed';
@@ -225,6 +226,7 @@ export async function renderWorkForm(root, id) {
   const imgs = { ref: undefined, final: undefined }; // undefined = unchanged, null = removed, dataURL = new
   const thumbs = { ref: v.thumb || null, final: v.finalThumb || null };
   const cats = [...new Set([...master('tattooCategories'), v.category].filter(Boolean))];
+  const areaUnit = v.areaUnit || state.settings.areaUnit || 'sq. in';
 
   root.innerHTML = `
     ${pageHead(existing ? 'Edit work' : 'Add work', { sub: existing ? `${esc(workTitle(v))} · ${esc(clientName(getClient(v.clientId)))}` : 'Start with an enquiry, then book it and complete it.' })}
@@ -256,12 +258,17 @@ export async function renderWorkForm(root, id) {
             <div class="field"><label for="f-est">Estimated duration (hrs)</label><input id="f-est" type="number" inputmode="decimal" min="0" step="0.5" name="estHours" value="${esc(v.estHours)}" placeholder="e.g. 3"></div>
           </div>
           <div class="field"><label for="f-desc">Description & placement</label><textarea id="f-desc" name="description" rows="3" placeholder="Design details, size and placement…">${esc(v.description)}</textarea></div>
+          <div class="grid-2 area-row">
+            <div class="field"><label for="f-area">Tattoo area</label><div class="affix"><input id="f-area" type="number" inputmode="decimal" min="0" step="0.5" name="area" value="${esc(v.area)}" placeholder="e.g. 12"><span class="affix-suf">${esc(areaUnit)}</span></div></div>
+            <div class="field"><label for="f-arate">Rate per area (₹)</label><div class="affix has-pre"><span class="affix-pre">₹</span><input id="f-arate" type="number" inputmode="numeric" min="0" name="areaRate" value="${esc(v.areaRate)}" placeholder="per ${esc(areaUnit)}"></div></div>
+          </div>
           <div class="field"><label>Reference image</label>${imgBox('ref', thumbs.ref, 'Client’s reference design')}</div>
           <div class="field"><label>Estimated needles</label><div class="chips" data-est-needles>${chipsHTML(needlesList(), v.estNeedles || [], 'n')}</div></div>
           <div class="field"><label>Estimated colours</label><div class="chips" data-est-colours>${chipsHTML(coloursList(), v.estColours || [], 'c')}</div></div>
           <div class="grid-2">
             <div class="field"><label for="f-echarge">Estimated charge (₹)</label><input id="f-echarge" type="number" inputmode="numeric" min="0" name="estCharge" value="${esc(v.estCharge)}" placeholder="0"></div>
           </div>
+          <p class="area-hint small muted" data-area-hint hidden></p>
         </div>
       </details>
 
@@ -370,6 +377,27 @@ export async function renderWorkForm(root, id) {
   showChosen();
 
   wireCustomCategory(el('category'), 'tattooCategories', 'tattoo category');
+
+  // Area × rate → Estimated charge, live. Typing a charge by hand keeps it (a flat quote or round figure);
+  // "Use calculated" switches back. Area and rate are saved either way.
+  let estManual = !!v.estManual;
+  const calcCharge = () => { const a = +el('area').value, r = +el('areaRate').value; return a > 0 && r > 0 ? Math.round(a * r) : 0; };
+  const paintAreaHint = () => {
+    const hint = $('[data-area-hint]', root), calc = calcCharge();
+    hint.hidden = !calc;
+    if (!calc) return;
+    const sum = `${+el('area').value} ${esc(areaUnit)} × ${money(+el('areaRate').value)} = ${money(calc)}`;
+    hint.innerHTML = estManual && +el('estCharge').value !== calc
+      ? `${icon('info', 13)} Custom quote · calculated ${sum} <button type="button" class="link-btn" data-use-calc>Use calculated</button>`
+      : `${icon('info', 13)} Auto-calculated (${sum})`;
+    const use = $('[data-use-calc]', hint);
+    if (use) use.onclick = () => { estManual = false; el('estCharge').value = calc; paintAreaHint(); el('estCharge').dispatchEvent(new Event('input', { bubbles: true })); };
+  };
+  const onAreaInput = () => { const calc = calcCharge(); if (calc && !estManual) el('estCharge').value = calc; paintAreaHint(); };
+  el('area').addEventListener('input', onAreaInput);
+  el('areaRate').addEventListener('input', onAreaInput);
+  el('estCharge').addEventListener('input', e => { if (!e.isTrusted) return; estManual = !!el('estCharge').value && +el('estCharge').value !== calcCharge(); paintAreaHint(); });
+  paintAreaHint();
 
   // ---- stage sections: active one open, earlier ones collapsed, later ones hidden ----
   const secs = $$('[data-sec]', root);
@@ -530,7 +558,7 @@ export async function renderWorkForm(root, id) {
     out.closest('.bill-total').classList.toggle('over', b.bal < 0);
     $('[data-due-wrap]', root).hidden = !(b.bal > 0);
     // stage summaries (shown on collapsed sections)
-    const est = [el('category').value === '__new' ? '' : el('category').value, el('estHours').value ? `${el('estHours').value} hrs` : '', +el('estCharge').value ? money(el('estCharge').value) : ''].filter(Boolean).join(' · ');
+    const est = [el('category').value === '__new' ? '' : el('category').value, +el('area').value > 0 ? `${+el('area').value} ${areaUnit}` : '', el('estHours').value ? `${el('estHours').value} hrs` : '', +el('estCharge').value ? money(el('estCharge').value) : ''].filter(Boolean).join(' · ');
     $('[data-sum="estimate"]', root).textContent = est || 'Category, design, reference, quote';
     $('[data-sum="scheduled"]', root).textContent = s ? `${fmtDate(s)}${nd > 1 ? ` · ${nd} days` : ''}${el('startTime').value ? ` · ${fmtTime(el('startTime').value)}` : ''}${b.adv ? ` · Advance ${money(b.adv)}` : ''}` : 'Dates, time slot, optional advance';
     $('[data-sum="completed"]', root).textContent = b.charge ? `Bill ${money(b.charge - b.disc)} · Balance ${money(Math.max(0, b.bal))}` : 'Final photo, time, materials, payments';
@@ -592,6 +620,8 @@ export async function renderWorkForm(root, id) {
     const d = {
       clientId: el('clientId').value, status: st, category: el('category').value === '__new' ? '' : el('category').value,
       description: el('description').value.trim(), estHours: el('estHours').value ? +el('estHours').value : '', estCharge: +el('estCharge').value || 0,
+      area: +el('area').value > 0 ? +el('area').value : '', areaRate: +el('areaRate').value > 0 ? +el('areaRate').value : '', areaUnit,
+      estManual: +el('area').value > 0 && +el('areaRate').value > 0 && (+el('estCharge').value || 0) !== Math.round(+el('area').value * +el('areaRate').value),
       estNeedles: chosenIds('[data-est-needles]'), estColours: chosenIds('[data-est-colours]'),
       startDate, endDate: el('endDate').value || startDate, startTime: el('startTime').value, endTime: el('endTime').value,
       actualMins: (+el('actH').value || 0) * 60 + (+el('actM').value || 0) || '',
