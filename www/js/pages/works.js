@@ -179,11 +179,6 @@ function viewImage(src, title) {
 }
 
 // ====================== Form ======================
-const chipsHTML = (list, sel, kind) => list.length ? list.map(it => kind === 'n'
-  ? `<button type="button" class="chip ${sel.includes(it.id) ? 'on' : ''}" data-id="${it.id}" aria-pressed="${sel.includes(it.id)}">${esc(it.name)}<small class="q-${stockState(it)}">${+it.quantity || 0}</small></button>`
-  : `<button type="button" class="chip ${sel.includes(it.id) ? 'on' : ''}" data-id="${it.id}" aria-pressed="${sel.includes(it.id)}"><i class="sw" style="background:${esc(it.hex || '#333')}"></i>${esc(it.name)}</button>`).join('')
-  : `<span class="small muted">No ${kind === 'n' ? 'needles' : 'colours'} yet. Add them in <a href="#/accessories?tab=${kind === 'n' ? 'needles' : 'colours'}">Accessories</a>.</span>`;
-
 /** Colour label for chips and search results: "Deep Red (DR-01)", or just the name when there is no code. */
 const colourLabel = it => it.code ? `${it.name} (${it.code})` : it.name;
 const stockText = it => { const q = +it.quantity || 0, st = stockState(it); return st === 'out' ? 'Out of stock' : `${q} in stock${st === 'low' ? ' · low' : ''}`; };
@@ -327,9 +322,9 @@ export async function renderWorkForm(root, id) {
             <div class="field"><label for="f-ah">Actual time taken · hours</label><input id="f-ah" type="number" inputmode="numeric" min="0" step="1" name="actH" value="${am ? Math.floor(am / 60) : ''}" placeholder="3"></div>
             <div class="field"><label for="f-am">Minutes</label><input id="f-am" type="number" inputmode="numeric" min="0" max="59" step="5" name="actM" value="${am ? am % 60 : ''}" placeholder="45"></div>
           </div>
-          <div class="field"><label>Needles used</label><div class="chips" data-fin-needles>${chipsHTML(needlesList(), finNeedles, 'n')}</div>
+          <div class="field"><label>Needles used</label>${msBox('n', 'data-fin-needles', finNeedles, 'Add needle code e.g. 08, 1003RL…')}
             <span class="hint-text">One of each needle used is taken from stock when the work is saved as Completed.</span></div>
-          <div class="field"><label>Colours used</label><div class="chips" data-fin-colours>${chipsHTML(coloursList(), finColours, 'c')}</div></div>
+          <div class="field"><label>Colours used</label>${msBox('c', 'data-fin-colours', finColours, 'Add colour name or code…')}</div>
 
           <div class="bill">
             <div class="field bill-row"><label for="f-charge">Total service charge (₹)</label><input id="f-charge" type="number" inputmode="numeric" min="0" name="charge" value="${esc(v.status === 'completed' || existing?.charge ? v.charge : v.estCharge)}" placeholder="0"></div>
@@ -444,10 +439,11 @@ export async function renderWorkForm(root, id) {
   $$('[name=status]', form).forEach(r => r.addEventListener('change', () => {
     if (stage() === 'completed') { // carry the quote and planned materials into the final bill
       if (!el('charge').value && +el('estCharge').value) el('charge').value = el('estCharge').value;
-      for (const k of ['needles', 'colours']) {
-        if ($$(`[data-fin-${k}] .chip.on`, root).length) continue;
-        const want = new Set($$(`[data-est-${k}] .chip.on, [data-est-${k}] .ms-chip`, root).map(c => c.dataset.id));
-        $$(`[data-fin-${k}] .chip`, root).forEach(c => { const on = want.has(c.dataset.id); c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+      for (const [k, kind, list] of [['needles', 'n', needlesList()], ['colours', 'c', coloursList()]]) {
+        const fin = $(`[data-fin-${k}]`, root);
+        if ($$('.ms-chip', fin).length) continue;
+        const input = $('.ms-input', fin);
+        $$(`[data-est-${k}] .ms-chip`, root).forEach(c => { const it = list.find(i => i.id === c.dataset.id); if (it) input.insertAdjacentHTML('beforebegin', msChip(it, kind)); });
       }
       recalc();
     }
@@ -605,7 +601,6 @@ export async function renderWorkForm(root, id) {
   };
 
   // ---- chips ----
-  $$('.chips .chip', root).forEach(ch => ch.onclick = () => { ch.classList.toggle('on'); ch.setAttribute('aria-pressed', ch.classList.contains('on')); });
 
   // ---- images (reference & final) ----
   for (const kind of ['ref', 'final']) {
@@ -635,7 +630,7 @@ export async function renderWorkForm(root, id) {
   }
 
   // ---- save ----
-  const chosenIds = sel => $$(`${sel} .chip.on, ${sel} .ms-chip`, root).map(c => c.dataset.id);
+  const chosenIds = sel => $$(`${sel} .ms-chip`, root).map(c => c.dataset.id);
   const submit = async send => {
     const st = isCancelled ? (existing.cancel?.from || 'estimate') : stage(), idx = STATUSES.indexOf(st), b = billNow();
     let startDate = el('startDate').value;

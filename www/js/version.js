@@ -1,9 +1,19 @@
 // App version and release notes (shown in Settings → About & release notes).
 // When releasing: bump APP_VERSION, add an entry at the top of RELEASES, and bump VERSION in sw.js.
 
-export const APP_VERSION = '2.6.0';
+export const APP_VERSION = '2.6.1';
 
 export const RELEASES = [
+  {
+    version: '2.6.1',
+    date: '2026-12-16',
+    title: 'Searchable needle & colour pickers on completed works',
+    notes: [
+      'Needles used and Colours used in the Completed stage are now the same full-width search boxes as on the estimate, with stock counts and Name (Code) colour chips.',
+      'Moving a work to Completed still copies the estimated needles and colours across when nothing has been picked yet.',
+      'One of each needle used is still taken from stock when the work is saved as Completed. The billing card follows directly below.',
+    ],
+  },
   {
     version: '2.6.0',
     date: '2026-12-16',
