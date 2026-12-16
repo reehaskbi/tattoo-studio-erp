@@ -1194,8 +1194,21 @@ body.is-locked .shell, body.is-locked .bottom-nav { visibility: hidden; }
 .affix .affix-pre { left: 12px; font-size: 15px; color: var(--ink-2); }
 .affix > input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]) { padding-right: 70px; }
 .affix.has-pre > input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]) { padding-left: 30px; padding-right: 12px; }
-.area-hint { display: block; margin: -6px 0 0; line-height: 1.45; }
+.area-hint { display: block; margin: 2px 0 0; line-height: 1.45; }
 .area-hint .ic { display: inline-block; vertical-align: -2px; margin-right: 4px; }
 .area-hint .link-btn { font-size: 12.5px; font-weight: 600; padding: 0; margin-left: 6px; text-decoration: underline; text-underline-offset: 2px; }
 .affix input[type=number] { -moz-appearance: textfield; appearance: textfield; }
 .affix input[type=number]::-webkit-inner-spin-button, .affix input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* ---- v2.5.0 · Estimate pricing: area · rate → actual price − offer → estimated charge ---- */
+.price-block { display: grid; gap: 14px; padding-top: 14px; border-top: 1px dashed var(--line-2); }
+.price-block input[readonly] { background: var(--soft); color: var(--ink); font-weight: 600; cursor: default; }
+.price-block input[readonly]:focus { box-shadow: none; border-color: var(--line-2) !important; }
+.affix.has-toggle > input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]) { padding-right: 78px; }
+.unit-toggle { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: inline-flex; padding: 2px; gap: 2px; border-radius: 8px; background: var(--soft); }
+.unit-toggle button { width: 32px; height: 30px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.unit-toggle button[aria-pressed="true"] { background: var(--card); color: var(--accent-d); box-shadow: var(--shadow); }
+.est-total > label { color: var(--ink); }
+.est-total .affix > input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]) { height: 52px; font-size: 19px; font-weight: 700; border-color: var(--accent); background: var(--accent-soft); padding-left: 32px; font-variant-numeric: tabular-nums; }
+.est-total .affix-pre { font-size: 18px; font-weight: 700; color: var(--accent-d); }
+.est-total.is-custom .affix > input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]) { border-style: dashed; }

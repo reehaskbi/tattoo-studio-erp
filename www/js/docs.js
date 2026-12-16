@@ -2,7 +2,7 @@
 // Always uses the light studio palette, whatever theme the app is in.
 import {
   state, getClient, clientName, getItem, paidOf, advanceOf, finalPayments, balanceOf, billedOn, workTitle, workEnd, workDays,
-  fmtHours, fmtMins, studioAddressLines, addDaysISO, todayISO, slotEnd, normalizeMode,
+  fmtHours, fmtMins, studioAddressLines, addDaysISO, todayISO, slotEnd, normalizeMode, estimateBreakdown,
 } from './store.js';
 import { money, fmtDate, fmtTime, logoSrc } from './ui.js';
 import { A4, pagesToPdf } from './pdf.js';
@@ -330,16 +330,16 @@ function summaryPair(sh, left, right) {
   sh.y += h + 18;
 }
 
-/** Area × rate breakdown for the estimate total (only when an area was entered). */
+/** Estimate total breakdown: area, rate, actual price, offer (and any hand adjustment). Only when an area was entered. */
 function areaRows(w) {
-  const a = +w.area, r = +w.areaRate, u = w.areaUnit || 'sq. in';
-  if (!(a > 0)) return [];
-  const rows = [['Tattoo area', `${a} ${u}`]];
-  if (r > 0) {
-    rows.push([`Rate per ${u}`, money(r)]);
-    const calc = Math.round(a * r);
-    if (calc !== (+w.estCharge || 0)) rows.push([`Area × rate`, money(calc)]);
-  }
+  const p = estimateBreakdown(w);
+  if (!(p.area > 0)) return [];
+  const rows = [['Tattoo area', `${p.area} ${p.unit}`]];
+  if (!p.actual) return rows;
+  rows.push([`Rate per ${p.unit}`, money(p.rate)], ['Actual price', money(p.actual)]);
+  if (p.discount > 0) rows.push([`Discount / Offer${p.pct ? ` (${p.offerLabel})` : ''}`, '− ' + money(p.discount)]);
+  const adj = (+w.estCharge || 0) - p.calc; // the artist rounded or changed the quote by hand
+  if (adj) rows.push(['Adjustment', (adj > 0 ? '+ ' : '− ') + money(Math.abs(adj))]);
   return rows;
 }
 

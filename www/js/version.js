@@ -1,9 +1,20 @@
 // App version and release notes (shown in Settings → About & release notes).
 // When releasing: bump APP_VERSION, add an entry at the top of RELEASES, and bump VERSION in sw.js.
 
-export const APP_VERSION = '2.4.0';
+export const APP_VERSION = '2.5.0';
 
 export const RELEASES = [
+  {
+    version: '2.5.0',
+    date: '2026-12-16',
+    title: 'Estimate pricing with discount / offer',
+    notes: [
+      'The pricing in Enquiry / Estimate now sits below Estimated colours, in three rows: Tattoo area | Rate per area, Actual price | Discount / Offer, then Estimated charge.',
+      'Actual price is calculated as area × rate. Discount / Offer takes a percentage (e.g. 15%) or a flat ₹ amount; tap % or ₹ to switch.',
+      'Estimated charge is the actual price minus the offer, with a short line showing the working. You can still type your own figure; "Use calculated" switches back.',
+      'The Estimate PDF total box lists Tattoo area, Rate, Actual price and the Discount / Offer, and the total matches the charge in the scope table.',
+    ],
+  },
   {
     version: '2.4.0',
     date: '2026-12-16',

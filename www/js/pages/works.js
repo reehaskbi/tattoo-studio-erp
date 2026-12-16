@@ -4,7 +4,7 @@ import {
   state, getClient, clientName, getWork, saveWork, deleteWork, getImage, paidOf, advanceOf, finalPayments, balanceOf, amountOf,
   workTitle, workEnd, workDays, needlesList, coloursList, stockState, daysBetween, todayISO, addDaysISO, thumbOf, isOverdue,
   rescheduleWork, master, slotEnd, STATUSES, STATUS_LONG, PAYMENT_MODES, normalizeMode, cancelWork, restoreWork, cancelBadge, CANCEL_BY,
-  payStage, voidPayment, editPayment, netChargeOf,
+  payStage, voidPayment, editPayment, netChargeOf, estimateBreakdown,
 } from '../store.js';
 import {
   $, $$, esc, money, fmtDay, fmtDate, fmtTime, pageHead, iconBtn, emptyState, confirmDialog, toast, statusPill, seg, setFieldError,
@@ -203,7 +203,7 @@ export async function renderWorkForm(root, id) {
   const v = existing ? { ...existing } : {
     clientId: params.get('client') || '', status: date ? 'scheduled' : 'estimate', category: '', description: '',
     startDate: date, endDate: date, startTime: '', endTime: '', estHours: '', estCharge: '', actualMins: '',
-    area: '', areaRate: +state.settings.areaRate || '', areaUnit: state.settings.areaUnit || 'sq. in', estManual: false,
+    area: '', areaRate: +state.settings.areaRate || '', areaUnit: state.settings.areaUnit || 'sq. in', estDiscount: '', estDiscountType: 'pct', estManual: false,
     estNeedles: [], estColours: [], needles: [], colours: [], charge: '', discount: 0, payments: [], balanceDueDate: '', note: '', reschedules: [],
   };
   const wasDone = existing?.status === 'completed';
@@ -258,17 +258,23 @@ export async function renderWorkForm(root, id) {
             <div class="field"><label for="f-est">Estimated duration (hrs)</label><input id="f-est" type="number" inputmode="decimal" min="0" step="0.5" name="estHours" value="${esc(v.estHours)}" placeholder="e.g. 3"></div>
           </div>
           <div class="field"><label for="f-desc">Description & placement</label><textarea id="f-desc" name="description" rows="3" placeholder="Design details, size and placement…">${esc(v.description)}</textarea></div>
-          <div class="grid-2 area-row">
-            <div class="field"><label for="f-area">Tattoo area</label><div class="affix"><input id="f-area" type="number" inputmode="decimal" min="0" step="0.5" name="area" value="${esc(v.area)}" placeholder="e.g. 12"><span class="affix-suf">${esc(areaUnit)}</span></div></div>
-            <div class="field"><label for="f-arate">Rate per area (₹)</label><div class="affix has-pre"><span class="affix-pre">₹</span><input id="f-arate" type="number" inputmode="numeric" min="0" name="areaRate" value="${esc(v.areaRate)}" placeholder="per ${esc(areaUnit)}"></div></div>
-          </div>
           <div class="field"><label>Reference image</label>${imgBox('ref', thumbs.ref, 'Client’s reference design')}</div>
           <div class="field"><label>Estimated needles</label><div class="chips" data-est-needles>${chipsHTML(needlesList(), v.estNeedles || [], 'n')}</div></div>
           <div class="field"><label>Estimated colours</label><div class="chips" data-est-colours>${chipsHTML(coloursList(), v.estColours || [], 'c')}</div></div>
-          <div class="grid-2">
-            <div class="field"><label for="f-echarge">Estimated charge (₹)</label><input id="f-echarge" type="number" inputmode="numeric" min="0" name="estCharge" value="${esc(v.estCharge)}" placeholder="0"></div>
+          <div class="price-block">
+            <div class="grid-2">
+              <div class="field"><label for="f-area">Tattoo area</label><div class="affix"><input id="f-area" type="number" inputmode="decimal" min="0" step="0.5" name="area" value="${esc(v.area)}" placeholder="e.g. 12"><span class="affix-suf">${esc(areaUnit)}</span></div></div>
+              <div class="field"><label for="f-arate">Rate per area (₹)</label><div class="affix has-pre"><span class="affix-pre">₹</span><input id="f-arate" type="number" inputmode="numeric" min="0" name="areaRate" value="${esc(v.areaRate)}" placeholder="per ${esc(areaUnit)}"></div></div>
+            </div>
+            <div class="grid-2">
+              <div class="field"><label for="f-actual">Actual price (₹)</label><div class="affix has-pre"><span class="affix-pre">₹</span><input id="f-actual" type="text" name="actualPrice" readonly tabindex="-1" placeholder="Area × rate"><span class="affix-suf">Auto</span></div></div>
+              <div class="field"><label for="f-disc">Discount / Offer</label><div class="affix has-toggle"><input id="f-disc" type="number" inputmode="decimal" min="0" name="estDiscount" value="${esc(v.estDiscount)}" placeholder="Optional">
+                <input type="hidden" name="estDiscountType" value="${(v.estDiscountType || 'pct') === 'flat' ? 'flat' : 'pct'}">
+                <span class="unit-toggle" role="group" aria-label="Discount type">${[['pct', '%'], ['flat', '₹']].map(([k, t]) => `<button type="button" data-dt="${k}" aria-pressed="${(v.estDiscountType || 'pct') === k}">${t}</button>`).join('')}</span></div></div>
+            </div>
+            <div class="field est-total"><label for="f-echarge">Estimated charge (₹)</label><div class="affix has-pre"><span class="affix-pre">₹</span><input id="f-echarge" type="number" inputmode="numeric" min="0" name="estCharge" value="${esc(v.estCharge)}" placeholder="0"></div>
+              <p class="area-hint small muted" data-area-hint hidden></p></div>
           </div>
-          <p class="area-hint small muted" data-area-hint hidden></p>
         </div>
       </details>
 
@@ -381,22 +387,28 @@ export async function renderWorkForm(root, id) {
   // Area × rate → Estimated charge, live. Typing a charge by hand keeps it (a flat quote or round figure);
   // "Use calculated" switches back. Area and rate are saved either way.
   let estManual = !!v.estManual;
-  const calcCharge = () => { const a = +el('area').value, r = +el('areaRate').value; return a > 0 && r > 0 ? Math.round(a * r) : 0; };
+  const pricing = () => estimateBreakdown({ area: el('area').value, areaRate: el('areaRate').value, areaUnit, estDiscount: el('estDiscount').value, estDiscountType: el('estDiscountType').value });
   const paintAreaHint = () => {
-    const hint = $('[data-area-hint]', root), calc = calcCharge();
-    hint.hidden = !calc;
-    if (!calc) return;
-    const sum = `${+el('area').value} ${esc(areaUnit)} × ${money(+el('areaRate').value)} = ${money(calc)}`;
-    hint.innerHTML = estManual && +el('estCharge').value !== calc
-      ? `${icon('info', 13)} Custom quote · calculated ${sum} <button type="button" class="link-btn" data-use-calc>Use calculated</button>`
-      : `${icon('info', 13)} Auto-calculated (${sum})`;
+    const hint = $('[data-area-hint]', root), p = pricing();
+    el('actualPrice').value = p.actual ? p.actual.toLocaleString('en-IN') : '';
+    hint.hidden = !p.actual;
+    $('.est-total', root).classList.toggle('is-custom', !!p.actual && estManual && +el('estCharge').value !== p.calc);
+    if (!p.actual) return;
+    const how = p.discount ? `${money(p.actual)} − ${p.offerLabel} offer` : `${p.area} ${esc(p.unit)} × ${money(p.rate)}`;
+    hint.innerHTML = estManual && +el('estCharge').value !== p.calc
+      ? `${icon('info', 13)} Custom quote · calculated ${how} = ${money(p.calc)} <button type="button" class="link-btn" data-use-calc>Use calculated</button>`
+      : `${icon('info', 13)} Auto-calculated: ${how}${p.discount ? ` = ${money(p.calc)}` : ''} (editable)`;
     const use = $('[data-use-calc]', hint);
-    if (use) use.onclick = () => { estManual = false; el('estCharge').value = calc; paintAreaHint(); el('estCharge').dispatchEvent(new Event('input', { bubbles: true })); };
+    if (use) use.onclick = () => { estManual = false; el('estCharge').value = p.calc; paintAreaHint(); el('estCharge').dispatchEvent(new Event('input', { bubbles: true })); };
   };
-  const onAreaInput = () => { const calc = calcCharge(); if (calc && !estManual) el('estCharge').value = calc; paintAreaHint(); };
-  el('area').addEventListener('input', onAreaInput);
-  el('areaRate').addEventListener('input', onAreaInput);
-  el('estCharge').addEventListener('input', e => { if (!e.isTrusted) return; estManual = !!el('estCharge').value && +el('estCharge').value !== calcCharge(); paintAreaHint(); });
+  const onPriceInput = () => { const p = pricing(); if (p.actual && !estManual) el('estCharge').value = p.calc; paintAreaHint(); };
+  ['area', 'areaRate', 'estDiscount'].forEach(n => el(n).addEventListener('input', onPriceInput));
+  $$('[data-dt]', root).forEach(b => b.onclick = () => {
+    el('estDiscountType').value = b.dataset.dt;
+    $$('[data-dt]', root).forEach(x => x.setAttribute('aria-pressed', x === b));
+    onPriceInput(); form.dispatchEvent(new Event('input')); // refresh the stage summary
+  });
+  el('estCharge').addEventListener('input', e => { if (!e.isTrusted) return; estManual = !!el('estCharge').value && +el('estCharge').value !== pricing().calc; paintAreaHint(); });
   paintAreaHint();
 
   // ---- stage sections: active one open, earlier ones collapsed, later ones hidden ----
@@ -621,7 +633,8 @@ export async function renderWorkForm(root, id) {
       clientId: el('clientId').value, status: st, category: el('category').value === '__new' ? '' : el('category').value,
       description: el('description').value.trim(), estHours: el('estHours').value ? +el('estHours').value : '', estCharge: +el('estCharge').value || 0,
       area: +el('area').value > 0 ? +el('area').value : '', areaRate: +el('areaRate').value > 0 ? +el('areaRate').value : '', areaUnit,
-      estManual: +el('area').value > 0 && +el('areaRate').value > 0 && (+el('estCharge').value || 0) !== Math.round(+el('area').value * +el('areaRate').value),
+      estDiscount: +el('estDiscount').value > 0 ? +el('estDiscount').value : '', estDiscountType: el('estDiscountType').value === 'flat' ? 'flat' : 'pct',
+      estManual: !!pricing().actual && (+el('estCharge').value || 0) !== pricing().calc,
       estNeedles: chosenIds('[data-est-needles]'), estColours: chosenIds('[data-est-colours]'),
       startDate, endDate: el('endDate').value || startDate, startTime: el('startTime').value, endTime: el('endTime').value,
       actualMins: (+el('actH').value || 0) * 60 + (+el('actM').value || 0) || '',

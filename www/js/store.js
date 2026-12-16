@@ -235,6 +235,18 @@ export function findClientByMobile(mobile, exceptId) {
 }
 /** Number for WhatsApp chats and PDF sharing: the WhatsApp number when one is set, else the mobile. */
 export const waNumberOf = c => (c && (c.waSame === false ? normalizeMobile(c.whatsapp) : '')) || normalizeMobile(c?.mobile);
+/**
+ * Estimate pricing: actual price = area × rate; the offer is a % of it or a flat amount;
+ * calculated charge = actual − offer. w.estCharge may differ when the artist typed their own quote.
+ */
+export function estimateBreakdown(w) {
+  const area = +w.area || 0, rate = +w.areaRate || 0;
+  const actual = area > 0 && rate > 0 ? Math.round(area * rate) : 0;
+  const d = Math.max(0, +w.estDiscount || 0), pct = (w.estDiscountType || 'pct') === 'pct';
+  const discount = actual ? Math.min(actual, Math.round(pct ? actual * Math.min(d, 100) / 100 : d)) : 0;
+  const offerLabel = d > 0 ? (pct ? `${+d.toFixed(2)}%` : `₹${Math.round(d).toLocaleString('en-IN')}`) : '';
+  return { area, rate, unit: w.areaUnit || 'sq. in', actual, discount, offerLabel, pct, calc: actual ? Math.max(0, actual - discount) : 0 };
+}
 export const saveClient = c => {
   const mobile = normalizeMobile(c.mobile), waSame = c.waSame !== false;
   return upsert('clients', state.clients, { ...c, mobile, waSame, whatsapp: waSame ? mobile : normalizeMobile(c.whatsapp), age: c.age === '' || c.age == null ? '' : +c.age });
