@@ -1,9 +1,18 @@
 // App version and release notes (shown in Settings → About & release notes).
 // When releasing: bump APP_VERSION, add an entry at the top of RELEASES, and bump VERSION in sw.js.
 
-export const APP_VERSION = '2.8.1';
+export const APP_VERSION = '2.8.2';
 
 export const RELEASES = [
+  {
+    version: '2.8.2',
+    date: '2026-12-16',
+    title: 'Tidier WhatsApp field in Add / Edit Client',
+    notes: [
+      'The WhatsApp label and the Same as Mobile tick box now sit on one line, level with Mobile number, on every screen size.',
+      'The Mobile number and WhatsApp boxes line up exactly. Ticking Same as Mobile still copies the mobile number across.',
+    ],
+  },
   {
     version: '2.8.1',
     date: '2026-12-16',

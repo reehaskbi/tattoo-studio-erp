@@ -19,7 +19,7 @@ export function openClientForm({ id = null, prefill = {}, onSaved } = {}) {
         <div class="field"><label for="c-first">First name <em>*</em></label><input id="c-first" name="firstName" value="${esc(v.firstName)}" autocomplete="off" required></div>
         <div class="field"><label for="c-last">Last name</label><input id="c-last" name="lastName" value="${esc(v.lastName)}" autocomplete="off"></div>
         <div class="field"><label for="c-mob">Mobile number <em>*</em></label><input id="c-mob" name="mobile" type="tel" inputmode="tel" value="${esc(v.mobile)}" autocomplete="off" required placeholder="+91 / 10-digit number"></div>
-        <div class="field"><div class="lbl-row"><label for="c-wa">WhatsApp number</label><label class="same-chk"><input type="checkbox" name="waSame" ${same ? 'checked' : ''}> Same as Mobile</label></div>
+        <div class="field"><div class="lbl-row"><label for="c-wa">WhatsApp</label><label class="same-chk"><input type="checkbox" name="waSame" ${same ? 'checked' : ''}> Same<span class="same-x"> as Mobile</span></label></div>
           <input id="c-wa" name="whatsapp" type="tel" inputmode="tel" value="${esc(same ? v.mobile : v.whatsapp)}" autocomplete="off" placeholder="WhatsApp number" ${same ? 'readonly' : ''}></div>
         <div class="field"><label for="c-loc">Location</label><input id="c-loc" name="location" value="${esc(v.location)}" autocomplete="off"></div>
         <div class="field"><label for="c-age">Age</label><input id="c-age" name="age" type="number" inputmode="numeric" min="1" max="120" value="${esc(v.age)}"></div>

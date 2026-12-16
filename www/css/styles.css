@@ -1152,16 +1152,34 @@ body.is-locked .shell, body.is-locked .bottom-nav { visibility: hidden; }
   .client-grid > .field { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 6px; }
   .client-grid > .field > label, .client-grid > .field > .lbl-row { align-self: end; }
 }
-.client-grid .field > label, .client-grid .lbl-row { min-height: 20px; display: flex; align-items: center; }
+/* every label row is exactly one 20px line, so Mobile number and WhatsApp inputs sit level */
+.client-grid .field > label, .client-grid .lbl-row { height: 20px; min-height: 20px; display: flex; align-items: center; white-space: nowrap; }
 .modal .client-grid .field input:not([type=checkbox]):not([type=radio]):not([type=color]) { width: 100%; height: 46px; border-radius: 10px; padding: 0 12px; }
 .client-grid input[type=number] { -moz-appearance: textfield; appearance: textfield; }
 .client-grid input[type=number]::-webkit-inner-spin-button, .client-grid input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .client-grid input[readonly] { background: var(--soft); color: var(--ink-2); }
-.lbl-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 6px; min-width: 0; }
+.lbl-row { display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: center; gap: 6px; min-width: 0; }
 .lbl-row .same-chk { margin-left: auto; }
-.lbl-row > label:first-child { flex: 0 0 auto; max-width: 100%; font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lbl-row > label:first-child { flex: 0 1 auto; min-width: 0; font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .same-chk { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 11.5px; font-weight: 500; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .same-chk input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+/* phones: "WhatsApp" + "Same as Mobile" must share one line, so labels drop to 12px (all of them, to stay matching) */
+@media (max-width: 767px) {
+  .client-grid .field > label, .client-grid .lbl-row > label:first-child { font-size: 12px; }
+  .client-grid { column-gap: 10px; }
+  .modal:has(.client-grid) .modal-body { padding-left: 14px; padding-right: 14px; }
+  .lbl-row { gap: 5px; }
+  .same-chk { font-size: 11px; gap: 3px; }
+  .same-chk input { width: 13px; height: 13px; }
+}
+@media (max-width: 380px) {
+  .client-grid { column-gap: 8px; }
+  .modal:has(.client-grid) .modal-body { padding-left: 12px; padding-right: 12px; }
+  .lbl-row { gap: 3px; }
+  .same-chk { font-size: 10px; }
+  .same-chk input { width: 12px; height: 12px; }
+}
+@media (max-width: 340px) { .same-x { display: none; } }
 .modal-foot.foot-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .modal-foot.foot-2 > .btn { width: 100%; height: 46px; }
 
